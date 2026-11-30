@@ -1,7 +1,7 @@
-import { API_URL } from '@/config/api';
+import { API_BASE_URL } from '@/config/api';
 
 export const apiClient = {
-  baseUrl: API_URL,
+  baseUrl: API_BASE_URL,
 
   getHeaders(token?: string): HeadersInit {
     return {

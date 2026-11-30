@@ -6,30 +6,31 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
-  ImageBackground,
   Linking,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useState } from 'react';
+import { NavBar } from '@/components/NavBar';
+import { Footer } from '@/components/Footer';
+import { useEffect, useState } from 'react';
+import { searchCountries } from '@/services/countryService';
+import type { Country } from '@/types/country';
+import { countrySlug } from '@/utils/country';
 
-// ─── Brand colours (mirror web theme) ────────────────────────────────────────
 const C = {
   green900: '#0d5c37',
   green700: '#157a49',
   green600: '#1a9c5b',
-  green500: '#22b56a',
   green100: '#e6f5ec',
   green50: '#f2faf5',
   ink: '#16201c',
   gray: '#667085',
   border: '#eaece9',
   white: '#ffffff',
-  primaryBtn: '#208e63',
 };
 
-// ─── Static data ──────────────────────────────────────────────────────────────
 const POPULAR = [
   { name: 'UK', flag: require('@/assets/images/flag-uk.png') },
   { name: 'USA', flag: require('@/assets/images/flag-usa.png') },
@@ -40,26 +41,10 @@ const POPULAR = [
 ];
 
 const FEATURES = [
-  {
-    icon: '🌐',
-    title: '200+ Destinations',
-    sub: 'Global coverage',
-  },
-  {
-    icon: '⚡',
-    title: 'Instant eSIM Delivery',
-    sub: 'QR code in seconds',
-  },
-  {
-    icon: '✅',
-    title: 'No Roaming Charges',
-    sub: 'Save more, travel more',
-  },
-  {
-    icon: '📱',
-    title: 'Works on Major Devices',
-    sub: 'iOS & Android',
-  },
+  { icon: 'globe-outline', title: '200+ Destinations', sub: 'Global coverage' },
+  { icon: 'flash', title: 'Instant eSIM Delivery', sub: 'QR code in seconds' },
+  { icon: 'checkmark-circle-outline', title: 'No Roaming Charges', sub: 'Save more, travel more' },
+  { icon: 'phone-portrait-outline', title: 'Works on Major Devices', sub: 'iOS & Android' },
 ];
 
 const HOW_IT_WORKS = [
@@ -101,60 +86,18 @@ const FAQS = [
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function NavBar({ onLogin, onSignup }: { onLogin: () => void; onSignup: () => void }) {
-  return (
-    <View style={nav.bar}>
-      <Image source={require('@/assets/images/icon.png')} style={nav.logo} resizeMode="contain" />
-      <View style={nav.actions}>
-        <TouchableOpacity onPress={onLogin} style={nav.loginBtn}>
-          <Text style={nav.loginText}>Log in</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onSignup} style={nav.signupBtn}>
-          <Text style={nav.signupText}>Get Started</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
-const nav = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: C.white,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  logo: { width: 90, height: 32 },
-  actions: { flexDirection: 'row', gap: 10 },
-  loginBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  loginText: { fontSize: 13, fontFamily: 'Lexend_600SemiBold', color: C.ink },
-  signupBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: C.primaryBtn,
-  },
-  signupText: { fontSize: 13, fontFamily: 'Lexend_600SemiBold', color: C.white },
-});
-
 function HeroSection({
   onSearch,
+  onSearchSubmit,
   onPopularPress,
-  onGetStarted,
+  onSelectCountry,
+  suggestions,
 }: {
   onSearch: (q: string) => void;
+  onSearchSubmit: (q: string) => void;
   onPopularPress: (name: string) => void;
-  onGetStarted: () => void;
+  onSelectCountry: (country: Country) => void;
+  suggestions: Country[];
 }) {
   const [query, setQuery] = useState('');
 
@@ -167,7 +110,8 @@ function HeroSection({
     <View style={hero.section}>
       {/* eyebrow */}
       <View style={hero.eyebrow}>
-        <Text style={hero.eyebrowText}>⚡  Instant eSIM. Global Connection.</Text>
+        <Ionicons name="flash" size={14} color={C.green900} />
+        <Text style={hero.eyebrowText}>  Instant eSIM. Global Connection.</Text>
       </View>
 
       {/* headline */}
@@ -194,19 +138,40 @@ function HeroSection({
       {/* search card */}
       <View style={hero.searchCard}>
         <Text style={hero.searchLabel}>Where are you travelling?</Text>
-        <View style={hero.searchRow}>
-          <Text style={hero.searchIcon}>🔍</Text>
-          <TextInput
-            style={hero.searchInput}
-            placeholder="Search a country or destination"
-            placeholderTextColor="#9aa4b2"
-            value={query}
-            onChangeText={handleChange}
-            returnKeyType="search"
-          />
-          <TouchableOpacity style={hero.searchGo} onPress={() => onSearch(query)}>
-            <Text style={hero.searchGoArrow}>→</Text>
-          </TouchableOpacity>
+        <View style={hero.searchArea}>
+          <View style={hero.searchRow}>
+            <Ionicons name="search-outline" size={18} color="#9aa4b2" />
+            <TextInput
+              style={hero.searchInput}
+              placeholder="Search a country or destination"
+              placeholderTextColor="#9aa4b2"
+              value={query}
+              onChangeText={handleChange}
+              onSubmitEditing={() => onSearchSubmit(query)}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity style={hero.searchGo} onPress={() => onSearchSubmit(query)}>
+              <Ionicons name="arrow-forward" size={16} color={C.white} />
+            </TouchableOpacity>
+          </View>
+
+          {suggestions.length > 0 && (
+            <View style={hero.suggestions}>
+              {suggestions.map((country) => (
+                <TouchableOpacity
+                  key={`${country.countryId}-${country.countryName}`}
+                  style={hero.suggestion}
+                  onPress={() => onSelectCountry(country)}
+                  accessibilityRole="button"
+                >
+                  <Text style={hero.suggestionText}>{country.countryName}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={C.gray} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* popular destinations */}
@@ -228,11 +193,6 @@ function HeroSection({
           ))}
         </ScrollView>
       </View>
-
-      {/* CTA button */}
-      <TouchableOpacity style={hero.ctaBtn} onPress={onGetStarted}>
-        <Text style={hero.ctaBtnText}>Get Started — It's Free</Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -246,6 +206,9 @@ const hero = StyleSheet.create({
   },
   eyebrow: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: C.green100,
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -254,11 +217,11 @@ const hero = StyleSheet.create({
   },
   eyebrowText: {
     color: C.green900,
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: 'Lexend_600SemiBold',
   },
   h1: {
-    fontSize: 34,
+    fontSize: 38,
     lineHeight: 42,
     fontFamily: 'Lexend_600SemiBold',
     color: C.ink,
@@ -268,7 +231,7 @@ const hero = StyleSheet.create({
   accent: { color: C.green600 },
   lead: {
     color: C.gray,
-    fontSize: 15,
+    fontSize: 16,
     lineHeight: 24,
     fontFamily: 'Lexend_500Medium',
     marginBottom: 24,
@@ -279,7 +242,7 @@ const hero = StyleSheet.create({
   },
   heroImage: {
     width: '100%',
-    height: 220,
+    height: 280,
   },
   searchCard: {
     backgroundColor: C.white,
@@ -300,6 +263,7 @@ const hero = StyleSheet.create({
     color: C.ink,
     marginBottom: 10,
   },
+  searchArea: { position: 'relative', zIndex: 20, elevation: 20 },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -312,7 +276,6 @@ const hero = StyleSheet.create({
     paddingVertical: 6,
     gap: 8,
   },
-  searchIcon: { fontSize: 15 },
   searchInput: {
     flex: 1,
     fontSize: 14,
@@ -320,6 +283,34 @@ const hero = StyleSheet.create({
     color: C.ink,
     paddingVertical: Platform.OS === 'ios' ? 8 : 6,
   },
+  suggestions: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    marginTop: 6,
+    zIndex: 30,
+    elevation: 30,
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+  },
+  suggestion: {
+    minHeight: 46,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.border,
+  },
+  suggestionText: { color: C.ink, fontSize: 14, fontFamily: 'Lexend_500Medium' },
   searchGo: {
     width: 36,
     height: 36,
@@ -328,7 +319,6 @@ const hero = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  searchGoArrow: { color: C.white, fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
   popularLabel: {
     fontSize: 12,
     fontFamily: 'Lexend_500Medium',
@@ -349,14 +339,7 @@ const hero = StyleSheet.create({
     borderColor: C.border,
   },
   chipFlag: { width: 22, height: 22, borderRadius: 11 },
-  chipText: { fontSize: 13, fontFamily: 'Lexend_500Medium', color: C.ink },
-  ctaBtn: {
-    backgroundColor: C.primaryBtn,
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  ctaBtnText: { color: C.white, fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
+  chipText: { fontSize: 15, fontFamily: 'Lexend_500Medium', color: C.ink },
 });
 
 function FeatureStrip() {
@@ -365,7 +348,7 @@ function FeatureStrip() {
       {FEATURES.map((f) => (
         <View key={f.title} style={feat.item}>
           <View style={feat.iconWrap}>
-            <Text style={feat.icon}>{f.icon}</Text>
+            <Ionicons name={f.icon as any} size={22} color={C.green700} />
           </View>
           <View style={feat.text}>
             <Text style={feat.title}>{f.title}</Text>
@@ -402,10 +385,9 @@ const feat = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: { fontSize: 20 },
   text: { flex: 1 },
-  title: { fontSize: 14, fontFamily: 'Lexend_600SemiBold', color: C.ink },
-  sub: { fontSize: 12, fontFamily: 'Lexend_500Medium', color: C.gray, marginTop: 2 },
+  title: { fontSize: 16, fontFamily: 'Lexend_600SemiBold', color: C.ink },
+  sub: { fontSize: 14, fontFamily: 'Lexend_500Medium', color: C.gray, marginTop: 2 },
 });
 
 function TrustBar() {
@@ -514,116 +496,6 @@ const hiw = StyleSheet.create({
   cardBody: { fontSize: 13, fontFamily: 'Lexend_500Medium', color: C.gray, lineHeight: 20 },
 });
 
-function PlansSection({ onGetStarted }: { onGetStarted: () => void }) {
-  const plans = [
-    {
-      name: 'Europe Explorer',
-      data: '5 GB',
-      days: 15,
-      price: '$9.99',
-      bg: require('@/assets/images/card1.png'),
-    },
-    {
-      name: 'Asia Connect',
-      data: '3 GB',
-      days: 10,
-      price: '$6.99',
-      bg: require('@/assets/images/card4.png'),
-    },
-    {
-      name: 'Global Roamer',
-      data: '10 GB',
-      days: 30,
-      price: '$19.99',
-      bg: require('@/assets/images/card3.png'),
-    },
-  ];
-
-  return (
-    <View style={plans2.section}>
-      <Text style={plans2.eyebrow}>eSIM PLANS</Text>
-      <Text style={plans2.heading}>Most popular plans</Text>
-
-      {plans.map((p) => (
-        <ImageBackground
-          key={p.name}
-          source={p.bg}
-          style={plans2.card}
-          imageStyle={plans2.cardImage}
-        >
-          <View style={plans2.overlay} />
-          <View style={plans2.cardBody}>
-            <Text style={plans2.cardName}>{p.name}</Text>
-            <Text style={plans2.cardMeta}>
-              {p.data} · {p.days} days
-            </Text>
-            <View style={plans2.cardFooter}>
-              <Text style={plans2.price}>{p.price}</Text>
-              <TouchableOpacity style={plans2.addBtn} onPress={onGetStarted}>
-                <Text style={plans2.addBtnText}>Add to basket</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ImageBackground>
-      ))}
-    </View>
-  );
-}
-
-const plans2 = StyleSheet.create({
-  section: {
-    paddingHorizontal: 20,
-    paddingTop: 40,
-    paddingBottom: 16,
-    backgroundColor: C.white,
-    marginTop: 24,
-  },
-  eyebrow: {
-    color: C.green700,
-    fontSize: 11,
-    fontFamily: 'Lexend_600SemiBold',
-    letterSpacing: 1,
-    marginBottom: 8,
-  },
-  heading: {
-    fontSize: 26,
-    fontFamily: 'Lexend_600SemiBold',
-    color: C.ink,
-    marginBottom: 24,
-  },
-  card: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    minHeight: 180,
-    justifyContent: 'flex-end',
-    marginBottom: 16,
-  },
-  cardImage: { borderRadius: 20 },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.42)',
-    borderRadius: 20,
-  },
-  cardBody: { padding: 18 },
-  cardName: { color: C.white, fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
-  cardMeta: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 13,
-    fontFamily: 'Lexend_500Medium',
-    marginTop: 4,
-    marginBottom: 14,
-  },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  price: { color: C.white, fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
-  addBtn: {
-    backgroundColor: C.primaryBtn,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  addBtnText: { color: C.white, fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
-});
-
 function FAQSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
@@ -640,7 +512,7 @@ function FAQSection() {
               activeOpacity={0.7}
             >
               <Text style={faq.question}>{item.q}</Text>
-              <Text style={[faq.chevron, open && faq.chevronOpen]}>{open ? '−' : '+'}</Text>
+              <Text style={faq.chevron}>{open ? '−' : '+'}</Text>
             </TouchableOpacity>
             {open && <Text style={faq.answer}>{item.a}</Text>}
           </View>
@@ -684,7 +556,6 @@ const faq = StyleSheet.create({
     lineHeight: 22,
   },
   chevron: { fontSize: 22, color: C.green700, fontFamily: 'Lexend_500Medium' },
-  chevronOpen: { color: C.green700 },
   answer: {
     marginTop: 12,
     fontSize: 14,
@@ -738,41 +609,100 @@ const cta = StyleSheet.create({
   arrow: { color: '#24c07a', fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
 });
 
-// ─── Main screen ──────────────────────────────────────────────────────────────
 export default function WelcomeScreen() {
   const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [countrySuggestions, setCountrySuggestions] = useState<Country[]>([]);
+
+  useEffect(() => {
+    const term = searchQuery.trim();
+    if (term.length < 2) {
+      return;
+    }
+
+    let cancelled = false;
+    const timeout = setTimeout(() => {
+      searchCountries(term)
+        .then((countries) => {
+          if (!cancelled) setCountrySuggestions(countries.slice(0, 8));
+        })
+        .catch(() => {
+          if (!cancelled) setCountrySuggestions([]);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [searchQuery]);
 
   function goLogin() {
     router.push('/(auth)/login');
   }
 
-  function goSignup() {
-    router.push('/(auth)/register');
+function goDestinations() {
+    router.push('/destinations');
   }
 
-  function handleSearch(_q: string) {
-    // Wire to real country search later
+  function handleSearch(query: string) {
+    setSearchQuery(query);
+    if (query.trim().length < 2) {
+      setCountrySuggestions([]);
+    }
   }
 
-  function handlePopular(_name: string) {
-    router.push('/(auth)/register');
+  async function handleSearchSubmit(query: string) {
+    const term = query.trim();
+    if (term.length < 2) return;
+
+    try {
+      const countries = await searchCountries(term);
+      const normalizedTerm = term.toLowerCase();
+      const match = countries.find((country) =>
+        [country.countryName, country.countryCode, country.iso2Code].some(
+          (value) => value?.toLowerCase() === normalizedTerm,
+        ),
+      ) ?? (countries.length === 1 ? countries[0] : undefined);
+
+      if (match) handleSelectCountry(match);
+      else setCountrySuggestions(countries.slice(0, 8));
+    } catch {
+      setCountrySuggestions([]);
+    }
+  }
+
+  function handlePopular(name: string) {
+    router.push(`/travel-plan-${countrySlug(name)}` as never);
+  }
+
+  function handleSelectCountry(country: Country) {
+    setSearchQuery('');
+    setCountrySuggestions([]);
+    router.push(`/travel-plan-${countrySlug(country.countryName)}` as never);
   }
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
-      <NavBar onLogin={goLogin} onSignup={goSignup} />
+      <NavBar onSignin={goLogin} />
       <ScrollView
         style={s.scroll}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.content}
       >
-        <HeroSection onSearch={handleSearch} onPopularPress={handlePopular} onGetStarted={goSignup} />
+        <HeroSection
+          onSearch={handleSearch}
+          onSearchSubmit={handleSearchSubmit}
+          onPopularPress={handlePopular}
+          onSelectCountry={handleSelectCountry}
+          suggestions={countrySuggestions}
+        />
         <FeatureStrip />
         <TrustBar />
         <HowItWorks />
-        <PlansSection onGetStarted={goSignup} />
         <FAQSection />
-        <CTABanner onPress={goSignup} />
+        <CTABanner onPress={goDestinations} />
+        <Footer />
       </ScrollView>
     </SafeAreaView>
   );
