@@ -1,8 +1,10 @@
-import { View, Text, StyleSheet, Image, Pressable, Animated, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Image, Pressable, Animated, Dimensions, Easing, Modal, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
+import { useStore } from '@/store';
+import { loginHref } from '@/utils/auth-navigation';
 
 const C = {
   white: '#ffffff',
@@ -13,24 +15,30 @@ const C = {
 };
 
 const MENU_ITEMS = [
-  { label: 'Home', path: '/' },
-  { label: 'About us', path: '/about' },
-  { label: 'FAQs', path: '/faq' },
-  { label: 'Become a Partner', path: '/welcome' }, // TODO: use the partner screen when it exists
-  { label: 'Contact Us', path: '/support' },
+  { label: 'Home', path: '/welcome', icon: 'home-outline' },
+  { label: 'Destinations', path: '/destinations', icon: 'globe-outline' },
+  { label: 'About us', path: '/about', icon: 'information-circle-outline' },
+  { label: 'FAQs', path: '/faq', icon: 'help-circle-outline' },
+  { label: 'Become a Partner', path: '/become-partner', icon: 'people-outline' },
+  { label: 'Contact Us', path: '/support', icon: 'mail-outline' },
 ];
 
 const ITEM_HEIGHT = 48;
 
-export function NavBar({ onSignin }: { onSignin: () => void }) {
+export function NavBar() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const { user, signOut, cartItem, openCart } = useStore();
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(false); // stays true while the menu fades out
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountVisible, setAccountVisible] = useState(false);
   const [barHeight, setBarHeight] = useState(0);
   // Created once. Kept in state because refs shouldn't be read during render.
   const [anim] = useState(() => new Animated.Value(0));
+  const [accountAnim] = useState(() => new Animated.Value(0));
+  const accountBackdropOpacity = accountAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] });
 
   const openMenu = () => {
     setVisible(true);
@@ -55,9 +63,53 @@ export function NavBar({ onSignin }: { onSignin: () => void }) {
     setVisible(false);
   };
 
+  const openAccountMenu = () => {
+    accountAnim.setValue(0);
+    setAccountVisible(true);
+    setAccountOpen(true);
+    Animated.timing(accountAnim, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  };
+
+  const closeAccountMenu = () => {
+    setAccountOpen(false);
+    Animated.timing(accountAnim, { toValue: 0, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
+      ({ finished }) => {
+        if (finished) setAccountVisible(false);
+      },
+    );
+  };
+
+  const goToAccountPage = (path: string) => {
+    accountAnim.stopAnimation();
+    accountAnim.setValue(0);
+    setAccountOpen(false);
+    setAccountVisible(false);
+    if (pathname !== path) router.push(path as Href);
+  };
+
+  const logout = async () => {
+    accountAnim.stopAnimation();
+    setAccountOpen(false);
+    setAccountVisible(false);
+    await signOut();
+    router.replace('/welcome');
+  };
+
+  const initials = [user?.firstName, user?.lastName]
+    .map((part) => part?.trim().charAt(0).toUpperCase())
+    .filter(Boolean)
+    .join('')
+    .slice(0, 2) || user?.email.charAt(0).toUpperCase() || '?';
+
   const goTo = (path: string) => {
     resetMenu();
-    if (pathname !== path) router.push(path as Href);
+    const alreadyAtHome = path === '/welcome' && (pathname === '/' || pathname === '/welcome');
+    if (alreadyAtHome || pathname === path) return;
+    if (path === '/welcome') {
+      router.replace('/welcome');
+      return;
+    }
+    router.push(path as Href);
   };
 
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] });
@@ -67,30 +119,50 @@ export function NavBar({ onSignin }: { onSignin: () => void }) {
   return (
     <View style={nav.wrap} onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
       <View style={nav.bar}>
-        <Pressable onPress={() => goTo('/')} accessibilityRole="link" accessibilityLabel="Home">
+        <Pressable
+          onPress={() => goTo('/welcome')}
+          onPressIn={() => router.prefetch('/welcome')}
+          accessibilityRole="link"
+          accessibilityLabel="Home"
+        >
           <Image source={require('@/assets/images/icon.png')} style={nav.logo} resizeMode="contain" />
         </Pressable>
 
         <View style={nav.right}>
-          <Pressable
-            onPress={() => goTo('/welcome')} // TODO: use the cart screen when it exists
-            style={({ pressed }) => [nav.iconBtn, pressed && nav.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Cart"
-          >
-            <Ionicons name="cart-outline" size={22} color={C.ink} />
-          </Pressable>
+          {user && (
+            <Pressable
+              onPress={openCart}
+              style={({ pressed }) => [nav.iconBtn, pressed && nav.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Cart${cartItem ? ', 1 item' : ''}`}
+            >
+              <Ionicons name="cart-outline" size={22} color={C.ink} />
+              {!!cartItem && <View style={nav.cartBadge}><Text style={nav.cartBadgeText}>1</Text></View>}
+            </Pressable>
+          )}
 
-          <Pressable
-            onPress={() => {
-              resetMenu();
-              onSignin();
-            }}
-            style={({ pressed }) => [nav.signinBtn, pressed && nav.pressed]}
-            accessibilityRole="button"
-          >
-            <Text style={nav.signinText}>Sign in</Text>
-          </Pressable>
+          {user ? (
+            <Pressable
+              onPress={() => { resetMenu(); openAccountMenu(); }}
+              style={({ pressed }) => [nav.avatarButton, pressed && nav.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Open account menu for ${user.firstName} ${user.lastName}`}
+              accessibilityState={{ expanded: accountOpen }}
+            >
+              <Text style={nav.avatarText}>{initials}</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => {
+                resetMenu();
+                router.push(loginHref(pathname));
+              }}
+              style={({ pressed }) => [nav.signinBtn, pressed && nav.pressed]}
+              accessibilityRole="button"
+            >
+              <Text style={nav.signinText}>Sign in</Text>
+            </Pressable>
+          )}
 
           <Pressable
             onPress={openMenu}
@@ -133,21 +205,85 @@ export function NavBar({ onSignin }: { onSignin: () => void }) {
           <Animated.View style={[nav.menu, { opacity: anim, transform: [{ translateY }] }]}>
             <ScrollView bounces={false}>
               {MENU_ITEMS.map((item) => {
-                // "Become a Partner" is a placeholder, so it is never shown as the current page
-                const active = pathname === item.path && item.path !== '/welcome';
+                const active = pathname === item.path;
                 return (
                   <Pressable
                     key={item.label}
                     onPress={() => goTo(item.path)}
+                    onPressIn={() => router.prefetch(item.path as Href)}
                     style={({ pressed }) => [nav.menuItem, (active || pressed) && nav.menuItemActive]}
                     accessibilityRole="link"
                     accessibilityState={{ selected: active }}
                   >
-                    <Text style={[nav.menuText, active && nav.menuTextActive]}>{item.label}</Text>
+                    <View style={nav.menuButtonContent}>
+                      <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={19} color={active ? C.primaryBtn : C.ink} />
+                      <Text style={[nav.menuText, active && nav.menuTextActive]}>{item.label}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={17} color="#98A2B3" />
                   </Pressable>
                 );
               })}
             </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={accountVisible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={closeAccountMenu}
+      >
+        <View style={nav.accountOverlay}>
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: accountBackdropOpacity }]}>
+            <Pressable
+              style={nav.accountBackdrop}
+              onPress={closeAccountMenu}
+              accessibilityRole="button"
+              accessibilityLabel="Close account menu"
+            />
+          </Animated.View>
+          <Animated.View
+            style={[
+              nav.accountPanel,
+              {
+                paddingTop: insets.top + 20,
+                transform: [{ translateX: accountAnim.interpolate({ inputRange: [0, 1], outputRange: [-Dimensions.get('window').width, 0] }) }],
+              },
+            ]}
+          >
+            <View style={nav.accountHeader}>
+              <View style={nav.accountAvatar}>
+                <Text style={nav.accountAvatarText}>{initials}</Text>
+              </View>
+              <View style={nav.accountIdentity}>
+                <Text style={nav.accountName} numberOfLines={1}>{`${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'My Account'}</Text>
+                <Text style={nav.accountEmail} numberOfLines={1}>{user?.email}</Text>
+              </View>
+              <Pressable onPress={closeAccountMenu} hitSlop={10} accessibilityLabel="Close account menu">
+                <Ionicons name="close" size={24} color={C.ink} />
+              </Pressable>
+            </View>
+            <View style={nav.accountDivider} />
+            <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/(tabs)/my-plans')}>
+              <Ionicons name="albums-outline" size={21} color={C.ink} />
+              <Text style={nav.accountItemText}>My Plans</Text>
+            </Pressable>
+            <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/(tabs)/profile')}>
+              <Ionicons name="person-outline" size={21} color={C.ink} />
+              <Text style={nav.accountItemText}>Profile</Text>
+            </Pressable>
+            <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/change-password')}>
+              <Ionicons name="lock-closed-outline" size={21} color={C.ink} />
+              <Text style={nav.accountItemText}>Change Password</Text>
+            </Pressable>
+            <View style={nav.accountDivider} />
+            <Pressable style={nav.accountItem} onPress={() => void logout()}>
+              <Ionicons name="log-out-outline" size={21} color="#B42318" />
+              <Text style={[nav.accountItemText, nav.logoutText]}>Log out</Text>
+            </Pressable>
           </Animated.View>
         </View>
       </Modal>
@@ -167,21 +303,43 @@ const nav = StyleSheet.create({
   logo: { width: 90, height: 32 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cartBadge: { position: 'absolute', top: 2, right: 1, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#208e63', alignItems: 'center', justifyContent: 'center' },
+  cartBadgeText: { color: '#fff', fontSize: 10, lineHeight: 13, fontFamily: 'Lexend_600SemiBold' },
   pressed: { opacity: 0.6 },
-  signinBtn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, backgroundColor: C.primaryBtn },
-  signinText: { fontSize: 13, fontFamily: 'Lexend_600SemiBold', color: C.white },
+  signinBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: C.primaryBtn },
+  signinText: { fontSize: 12, fontFamily: 'Lexend_600SemiBold', color: C.white },
+  avatarButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
+  avatarText: { color: C.white, fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
   // Clips the slide animation so the menu appears from under the navbar
   overlay: { flex: 1, overflow: 'hidden' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
   menu: { maxHeight: '100%', backgroundColor: C.white },
   menuItem: {
-    height: ITEM_HEIGHT,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
+    minHeight: ITEM_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 12,
+    marginVertical: 4,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#f8faf9',
   },
   menuItemActive: { backgroundColor: C.green100 },
+  menuButtonContent: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   menuText: { fontSize: 14, fontFamily: 'Lexend_500Medium', color: C.ink },
   menuTextActive: { fontFamily: 'Lexend_600SemiBold', color: C.primaryBtn },
+  accountOverlay: { flex: 1, flexDirection: 'row' },
+  accountBackdrop: { flex: 1, backgroundColor: '#000000' },
+  accountPanel: { width: '82%', maxWidth: 340, height: '100%', backgroundColor: C.white, paddingHorizontal: 20, elevation: 16 },
+  accountHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 20 },
+  accountAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
+  accountAvatarText: { color: C.white, fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
+  accountIdentity: { flex: 1, gap: 3 },
+  accountName: { color: C.ink, fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
+  accountEmail: { color: '#667085', fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  accountDivider: { height: 1, backgroundColor: C.border, marginVertical: 8 },
+  accountItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8 },
+  accountItemText: { color: C.ink, fontSize: 14, fontFamily: 'Lexend_500Medium' },
+  logoutText: { color: '#B42318' },
 });

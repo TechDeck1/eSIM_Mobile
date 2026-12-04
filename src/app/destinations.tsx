@@ -352,7 +352,7 @@ export default function DestinationsScreen() {
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
-      <NavBar onSignin={() => router.push('/(auth)/login')} />
+      <NavBar />
       <FlatList
         // FlatList needs a new key when the column count changes (rotation, tablets)
         key={`grid-${columns}`}

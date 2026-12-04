@@ -1,22 +1,149 @@
-import { post } from '@/api/request';
+import { get, post } from '@/api/request';
 import { API_ENDPOINTS } from '@/config/api';
-import { setAuthToken, setRefreshToken, clearSession } from '@/api/auth-session';
-import type { LoginPayload, RegisterPayload, AuthTokens, User } from '@/types/auth';
+import { clearGoogleAuth, getFirebaseGoogleToken } from './google-auth';
+import type { BackendAuthResponse, LoginPayload, RegisterPayload, User } from '@/types/auth';
 
-export async function login(payload: LoginPayload): Promise<User> {
-  const response = await post<{ tokens: AuthTokens; user: User }>(API_ENDPOINTS.auth.login, payload);
-  await setAuthToken(response.data.tokens.accessToken);
-  await setRefreshToken(response.data.tokens.refreshToken);
-  return response.data.user;
+function backendMessage(response: BackendAuthResponse): string | null {
+  if (response.message ?? response.Message ?? response.errorMessage) {
+    return response.message ?? response.Message ?? response.errorMessage ?? null;
+  }
+  if (response.errors) {
+    return Object.values(response.errors)
+      .flatMap((value) => Array.isArray(value) ? value : [value])
+      .filter(Boolean)
+      .join(' ');
+  }
+  return null;
 }
 
-export async function register(payload: RegisterPayload): Promise<User> {
-  const response = await post<{ tokens: AuthTokens; user: User }>(API_ENDPOINTS.auth.register, payload);
-  await setAuthToken(response.data.tokens.accessToken);
-  await setRefreshToken(response.data.tokens.refreshToken);
-  return response.data.user;
+function isSuccessful(response: BackendAuthResponse): boolean {
+  return response.success ?? response.Success ?? false;
 }
 
-export async function logout(): Promise<void> {
-  await clearSession();
+function userFromValidation(response: BackendAuthResponse, fallbackEmail: string): User {
+  if (response.isValid !== true) {
+    throw new Error(backendMessage(response) ?? 'Your sign-in session could not be validated.');
+  }
+
+  const email = response.email?.trim() || fallbackEmail;
+  const nameParts = response.name?.trim().split(/\s+/) ?? [];
+  return {
+    id: email,
+    email,
+    firstName: nameParts[0] ?? '',
+    lastName: nameParts.slice(1).join(' '),
+  };
+}
+
+async function validateToken(token: string, email: string): Promise<User> {
+  const response = await get<BackendAuthResponse>(API_ENDPOINTS.auth.validateToken, token);
+  return userFromValidation(response.data, email);
+}
+
+export async function restoreUser(token: string, cachedUser: User | null): Promise<User> {
+  const email = cachedUser?.email ?? '';
+  const user = await validateToken(token, email);
+  return {
+    ...cachedUser,
+    ...user,
+    firstName: user.firstName || cachedUser?.firstName || '',
+    lastName: user.lastName || cachedUser?.lastName || '',
+  };
+}
+
+export async function login(payload: LoginPayload): Promise<{ token: string; user: User }> {
+  const email = payload.email.trim().toLowerCase();
+  const result = await post<BackendAuthResponse>(
+    API_ENDPOINTS.auth.login,
+    { email, password: payload.password, rememberMe: true },
+    null,
+  );
+  const authResponse = result.data;
+
+  if (!result.success || !isSuccessful(authResponse)) {
+    throw new Error(backendMessage(authResponse) ?? 'Unable to sign in with those details.');
+  }
+  if (!authResponse.token) {
+    throw new Error('The sign-in response did not include an access token.');
+  }
+
+  return { token: authResponse.token, user: await validateToken(authResponse.token, email) };
+}
+
+export async function register(
+  payload: RegisterPayload,
+): Promise<{ token: string; user: User }> {
+  const email = payload.email.trim().toLowerCase();
+  const result = await post<BackendAuthResponse>(
+    API_ENDPOINTS.auth.register,
+    {
+      firstName: payload.firstName.trim(),
+      lastName: payload.lastName?.trim() ?? '',
+      email,
+      password: payload.password,
+      role: 'User',
+      phoneNumber: payload.phoneNumber?.trim() ?? '',
+    },
+    null,
+  );
+  const authResponse = result.data;
+
+  if (!result.success || !isSuccessful(authResponse)) {
+    throw new Error(backendMessage(authResponse) ?? 'Unable to create your account.');
+  }
+  if (!authResponse.token) {
+    throw new Error('The registration response did not include an access token.');
+  }
+
+  const validatedUser = await validateToken(authResponse.token, email);
+  return {
+    token: authResponse.token,
+    user: {
+      ...validatedUser,
+      firstName: validatedUser.firstName || payload.firstName.trim(),
+      lastName: validatedUser.lastName || payload.lastName?.trim() || '',
+    },
+  };
+}
+
+export async function googleLogin(): Promise<{ token: string; user: User } | null> {
+  const firebaseToken = await getFirebaseGoogleToken();
+  if (!firebaseToken) return null;
+
+  try {
+    const result = await post<BackendAuthResponse>(
+      API_ENDPOINTS.auth.googleSignIn,
+      { token: firebaseToken },
+      null,
+    );
+    const authResponse = result.data;
+
+    if (!result.success || !isSuccessful(authResponse)) {
+      throw new Error(backendMessage(authResponse) ?? 'Unable to sign in with Google.');
+    }
+    if (!authResponse.token) {
+      throw new Error('The Google sign-in response did not include an access token.');
+    }
+
+    const user = await validateToken(authResponse.token, authResponse.email ?? '');
+    return { token: authResponse.token, user };
+  } catch (error) {
+    await clearGoogleAuth();
+    throw error;
+  }
+}
+
+export async function changePassword(
+  newPassword: string,
+  confirmPassword: string,
+): Promise<string> {
+  const result = await post<BackendAuthResponse>(
+    API_ENDPOINTS.auth.changePassword,
+    { newPassword, confirmPassword },
+  );
+  const response = result.data;
+  if (!(response.success ?? response.Success ?? result.success)) {
+    throw new Error(backendMessage(response) ?? 'Unable to change your password.');
+  }
+  return backendMessage(response) ?? 'Password changed successfully.';
 }

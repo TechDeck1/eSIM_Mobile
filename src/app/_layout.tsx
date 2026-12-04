@@ -2,11 +2,14 @@ import { Lexend_500Medium, Lexend_600SemiBold, useFonts } from '@expo-google-fon
 import Stack from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { StripeProvider } from '@stripe/stripe-react-native';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { StoreProvider } from '@/store';
+import { CartDrawer } from '@/components/CartDrawer';
 import { useTheme } from '@/theme';
+import { STRIPE_PUBLISHABLE_KEY } from '@/config/api';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,15 +29,22 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StoreProvider>
-        <StatusBar style="auto" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.ground },
-          }}
-        />
-      </StoreProvider>
+      <StripeProvider publishableKey={STRIPE_PUBLISHABLE_KEY} urlScheme="esim">
+        <StoreProvider>
+          <StatusBar style="auto" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animationDuration: 180,
+              freezeOnBlur: true,
+              contentStyle: { backgroundColor: theme.ground },
+            }}
+          >
+            <Stack.Screen name="welcome" options={{ animation: 'slide_from_right' }} />
+          </Stack>
+          <CartDrawer />
+        </StoreProvider>
+      </StripeProvider>
     </SafeAreaProvider>
   );
 }

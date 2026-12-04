@@ -13,13 +13,17 @@ export const BASE_URL = BACKEND_URL;
 export const API_BASE_URL = `${BACKEND_URL}/api`;
 /** Kept as an alias for existing imports. */
 export const API_URL = API_BASE_URL;
+export const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? '';
 
 const endpoint = (path: string) => `${API_BASE_URL}/${path.replace(/^\/+/, '')}`;
 
 export const API_ENDPOINTS = {
   auth: {
     login: endpoint('auth/login'),
-    register: endpoint('auth/register'),
+    register: endpoint('auth/registeruser'),
+    googleSignIn: endpoint('auth/googleSignIn'),
+    changePassword: endpoint('auth/change-password'),
+    validateToken: endpoint('auth/validate-token'),
   },
   countries: {
     list: endpoint('Country'),
@@ -30,14 +34,24 @@ export const API_ENDPOINTS = {
   products: {
     byCountry: endpoint('Products/GetProductByCountryName'),
   },
+  checkout: {
+    createPaymentIntent: endpoint('Stripe/Mobile/Payment/Create'),
+    billingAddress: (email: string) => endpoint(`OrderHeader/orderheader/${encodeURIComponent(email)}`),
+  },
+  devices: {
+    supported: endpoint('supported-devices'),
+  },
   esim: {
     plans: endpoint('esim/plans'),
     orders: endpoint('esim/orders'),
-    myOrders: endpoint('esim/orders/me'),
-    usage: (orderId: string) => endpoint(`esim/orders/${encodeURIComponent(orderId)}/usage`),
+    myOrders: (email: string) => endpoint(`User/GetOrderByUserId/${encodeURIComponent(email)}`),
+    usage: (planUid: string) => endpoint(`Plan/Usage/${encodeURIComponent(planUid)}`),
   },
   users: {
-    me: endpoint('users/me'),
+    byEmail: (email: string) => endpoint(`User/GetUser/${encodeURIComponent(email)}`),
+  },
+  partner: {
+    affiliate: endpoint('BecomeAPartner/affilatedPartner'),
   },
   contact: {
     submit: endpoint('ContactUs'),

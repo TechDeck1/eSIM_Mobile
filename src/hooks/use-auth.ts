@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { login, logout, register } from '@/services/authService';
+import { useStore } from '@/store';
 import type { LoginPayload, RegisterPayload, User } from '@/types/auth';
 
 export function useAuth() {
+  const { signIn, signInWithGoogle, signUp } = useStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -10,7 +11,7 @@ export function useAuth() {
     setLoading(true);
     setError(null);
     try {
-      const user = await login(payload);
+      const user = await signIn(payload);
       return user;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'Login failed';
@@ -25,7 +26,7 @@ export function useAuth() {
     setLoading(true);
     setError(null);
     try {
-      const user = await register(payload);
+      const user = await signUp(payload);
       return user;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'Registration failed';
@@ -36,9 +37,19 @@ export function useAuth() {
     }
   }
 
-  async function handleLogout(): Promise<void> {
-    await logout();
+  async function handleGoogleLogin(): Promise<User | null> {
+    setLoading(true);
+    setError(null);
+    try {
+      return await signInWithGoogle();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in failed. Please try again.';
+      setError(msg);
+      return null;
+    } finally {
+      setLoading(false);
+    }
   }
 
-  return { loading, error, handleLogin, handleRegister, handleLogout };
+  return { loading, error, handleLogin, handleRegister, handleGoogleLogin };
 }

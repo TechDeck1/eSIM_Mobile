@@ -55,15 +55,15 @@ export default function AboutScreen() {
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
-      <NavBar onSignin={() => router.push('/(auth)/login')} />
-      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+      <NavBar />
+      <ScrollView showsVerticalScrollIndicator={false}>
         {/* Page banner with title and breadcrumb */}
         <View style={[s.banner, isWide && s.bannerWide]}>
           <Text style={[s.h1, isWide && s.h1Wide]} accessibilityRole="header">
             About us
           </Text>
           <View style={s.breadcrumb}>
-            <Pressable onPress={() => router.push('/')} accessibilityRole="link" hitSlop={12}>
+            <Pressable onPress={() => router.replace('/welcome')} accessibilityRole="link" hitSlop={12}>
               <Text style={s.crumbLink}>Home</Text>
             </Pressable>
             <Ionicons name="chevron-forward" size={13} color={C.gray} />
@@ -94,8 +94,6 @@ export default function AboutScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.white },
-  scroll: { paddingBottom: 40 },
-
   banner: {
     alignItems: 'center',
     backgroundColor: C.green100,

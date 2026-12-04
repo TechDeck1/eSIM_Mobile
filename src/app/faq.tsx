@@ -91,7 +91,7 @@ export default function FaqScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: theme.ground }]} edges={['top', 'left', 'right']}>
-      <NavBar onSignin={() => router.push('/(auth)/login')} />
+      <NavBar />
       <ScrollView
         ref={scrollRef}
         // Child index 1 (the search bar) stays pinned while scrolling
@@ -105,7 +105,7 @@ export default function FaqScreen() {
             FAQs
           </Text>
           <View style={styles.breadcrumb}>
-            <Pressable onPress={() => router.push('/')} accessibilityRole="link" hitSlop={12}>
+            <Pressable onPress={() => router.replace('/welcome')} accessibilityRole="link" hitSlop={12}>
               <Text style={styles.crumbLink}>Home</Text>
             </Pressable>
             <Ionicons name="chevron-forward" size={13} color={theme.textSecondary} />

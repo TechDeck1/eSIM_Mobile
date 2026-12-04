@@ -17,10 +17,10 @@ export async function purchasePlan(planId: string): Promise<ESimOrder> {
   return response.data;
 }
 
-export async function getMyOrders(): Promise<ESimOrder[]> {
+export async function getMyOrders(email: string): Promise<ESimOrder[]> {
   const token = await getAuthToken();
-  const response = await get<ESimOrder[]>(API_ENDPOINTS.esim.myOrders, token ?? undefined);
-  return response.data;
+  const response = await get<ESimOrder[] | string>(API_ENDPOINTS.esim.myOrders(email), token ?? undefined);
+  return Array.isArray(response.data) ? response.data.filter((order) => order != null) : [];
 }
 
 export async function getUsage(orderId: string): Promise<ESimUsage> {

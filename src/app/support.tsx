@@ -19,7 +19,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NavBar } from '@/components/NavBar';
 import { Footer } from '@/components/Footer';
-import { API_ENDPOINTS, SUPPORT_EMAIL } from '@/config/api';
+import { SUPPORT_EMAIL } from '@/config/api';
+import { submitContactForm } from '@/services/contactService';
 
 // Fixed light colors, matching your other screens
 const C = {
@@ -65,30 +66,6 @@ function validate(field: Field, raw: string): string | null {
       return EMAIL_PATTERN.test(value) ? null : 'Email Address is not Valid.';
     case 'message':
       return value ? null : 'Message is required.';
-  }
-}
-
-/** Same body as the web's ContactUs object. */
-async function submitContactForm(values: Values) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
-  try {
-    const response = await fetch(API_ENDPOINTS.contact.submit, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        CustomerEmail: values.email.trim(),
-        firstName: values.fname.trim(),
-        lastName: values.lname.trim(),
-        message: values.message.trim(),
-      }),
-      signal: controller.signal,
-    });
-    const body = (await response.text()).trim();
-    // The web treats an empty or null reply as a failure
-    if (!response.ok || !body || body === 'null') throw new Error(`Submit failed (${response.status})`);
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
@@ -172,7 +149,12 @@ export default function SupportScreen() {
     setLoading(true);
     setStatus(null);
     try {
-      await submitContactForm(values);
+      await submitContactForm({
+        CustomerEmail: values.email.trim(),
+        firstName: values.fname.trim(),
+        lastName: values.lname.trim(),
+        message: values.message.trim(),
+      });
       setValues(EMPTY);
       setTouched(NOT_TOUCHED);
       setStatus({ type: 'success', text: 'Form submitted successfully' });
@@ -187,7 +169,7 @@ export default function SupportScreen() {
 
   return (
     <SafeAreaView style={s.root} edges={['top', 'left', 'right']}>
-      <NavBar onSignin={() => router.push('/(auth)/login')} />
+      <NavBar />
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {/* Banner and breadcrumb */}
@@ -196,7 +178,7 @@ export default function SupportScreen() {
               Contact us
             </Text>
             <View style={s.breadcrumb}>
-              <Pressable onPress={() => router.push('/')} accessibilityRole="link" hitSlop={12}>
+              <Pressable onPress={() => router.replace('/welcome')} accessibilityRole="link" hitSlop={12}>
                 <Text style={s.crumbLink}>Home</Text>
               </Pressable>
               <Ionicons name="chevron-forward" size={13} color={C.gray} />

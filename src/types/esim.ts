@@ -10,19 +10,34 @@ export type ESimPlan = {
 };
 
 export type ESimOrder = {
-  id: string;
-  planId: string;
-  userId: string;
-  status: 'pending' | 'active' | 'expired' | 'failed';
-  iccid: string;
-  activationCode: string;
-  purchasedAt: string;
-  expiresAt: string | null;
+  orderId?: number;
+  orderNumber: string;
+  orderDetailProductName?: string | null;
+  orderDetailProductDescription?: string | null;
+  orderDetailProductCode?: string | null;
+  orderDetailStatus?: string | null;
+  orderCreatedDate: string;
+  iccidNumber?: string | null;
+  dataQuotaMb?: number | null;
+  validityDays?: number | null;
+  countrySupported?: string | null;
+  productPlanTypeUid?: string | null;
+  planStatus?: 'INACTIVE' | 'ACTIVE' | 'EXPIRED';
+  planNeverActivated?: boolean;
+  planActivatedAt?: string | null;
+  planExpirationAt?: string | null;
+  dataQuotaBytes?: number | null;
+  dataRemainingBytes?: number | null;
+  dataUsedBytes?: number | null;
 };
 
 export type ESimUsage = {
-  orderId: string;
-  dataUsedMB: number;
-  dataTotalMB: number;
-  remainingMB: number;
+  uid?: string;
+  iccid?: string;
+  data_quota_bytes?: number;
+  data_left_bytes?: number;
+  data_used_bytes?: number;
+  start_time?: string | null;
+  end_time?: string | null;
+  network_status?: string | null;
 };

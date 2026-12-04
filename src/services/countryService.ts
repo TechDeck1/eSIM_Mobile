@@ -2,7 +2,6 @@ import { get } from '@/api/request';
 import { API_ENDPOINTS } from '@/config/api';
 import type { Country, CountryCoverageResponse, CountryProduct } from '@/types/country';
 
-/** Unwrap the app's standard response while also supporting legacy raw API payloads. */
 function unwrap<T>(response: { data?: T } | T): T {
   return response && typeof response === 'object' && 'data' in response
     ? (response as { data: T }).data

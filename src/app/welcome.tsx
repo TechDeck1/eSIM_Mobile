@@ -637,10 +637,6 @@ export default function WelcomeScreen() {
     };
   }, [searchQuery]);
 
-  function goLogin() {
-    router.push('/(auth)/login');
-  }
-
 function goDestinations() {
     router.push('/destinations');
   }
@@ -684,11 +680,10 @@ function goDestinations() {
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
-      <NavBar onSignin={goLogin} />
+      <NavBar />
       <ScrollView
         style={s.scroll}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.content}
       >
         <HeroSection
           onSearch={handleSearch}
@@ -711,5 +706,4 @@ function goDestinations() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.white },
   scroll: { flex: 1 },
-  content: { paddingBottom: 24 },
 });

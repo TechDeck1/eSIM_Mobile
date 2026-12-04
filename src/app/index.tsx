@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { useStore } from '@/store';
 
 export default function Index() {
-  const { isAuthenticated } = useStore();
-  return <Redirect href={isAuthenticated ? '/(tabs)/home' : '/welcome'} />;
+  const { isAuthReady } = useStore();
+  if (!isAuthReady) return null;
+  return <Redirect href="/welcome" />;
 }

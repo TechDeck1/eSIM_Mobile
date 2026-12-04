@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { useCountryPlans } from '@/hooks/use-country-plans';
 import type { Country } from '@/types/country';
 import { countryImageUrl, countrySlug } from '@/utils/country';
 import { searchCountries } from '@/services/countryService';
+import { useStore } from '@/store';
 
 type CountryPlansScreenProps = {
   countryName: string;
@@ -26,10 +27,17 @@ const theme = {
 
 export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
   const router = useRouter();
+  const { addToCart, openCart, cartReady, user, signIn } = useStore();
   const { country, products, coverage, loadingCountry, loadingPlans, error } = useCountryPlans(countryName);
   const [selectedId, setSelectedId] = useState('');
   const [search, setSearch] = useState('');
   const [suggestions, setSuggestions] = useState<Country[]>([]);
+  const [loginVisible, setLoginVisible] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const title = country?.countryName ?? countryName ?? 'Destination';
   const selectedProduct = useMemo(
     () => products.find((item) => item.stripeProductId === selectedId) ?? products[0],
@@ -50,14 +58,9 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
       ].filter((item): item is string => Boolean(item))
     : [];
 
-  useEffect(() => setSelectedId(products[0]?.stripeProductId ?? ''), [products]);
-
   useEffect(() => {
     const term = search.trim();
-    if (term.length < 2) {
-      setSuggestions([]);
-      return;
-    }
+    if (term.length < 2) return;
 
     let cancelled = false;
     const timeout = setTimeout(() => {
@@ -78,11 +81,59 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
     router.push(`/travel-esim-${countrySlug(name)}` as never);
   };
 
+  const addSelectedProduct = () => {
+    if (!selectedProduct) return;
+    addToCart(selectedProduct, title);
+    openCart();
+  };
+
+  const handleAddToCart = () => {
+    if (!selectedProduct || !cartReady) return;
+    if (!user) {
+      setLoginError('');
+      setLoginVisible(true);
+      return;
+    }
+    addSelectedProduct();
+  };
+
+  const handleLoginAndAdd = async () => {
+    setLoginError('');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail.trim())) {
+      setLoginError('Enter a valid email address.');
+      return;
+    }
+    if (!loginPassword) {
+      setLoginError('Enter your password.');
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      await signIn({ email: loginEmail.trim(), password: loginPassword });
+      setLoginVisible(false);
+      setLoginPassword('');
+      addSelectedProduct();
+    } catch (loginFailure) {
+      setLoginError(loginFailure instanceof Error ? loginFailure.message : 'Unable to sign in. Please try again.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: theme.ground }]} edges={['top', 'left', 'right']}>
-      <NavBar onSignin={() => router.push('/(auth)/login')} />
+      <NavBar />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.pageContent}>
+        <Pressable
+          style={styles.backButton}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/destinations')}
+          accessibilityRole="button"
+          accessibilityLabel="Back to destinations"
+        >
+          <Ionicons name="arrow-back" size={19} color={theme.text} />
+          <Text style={[styles.backText, { color: theme.text }]}>Back to destinations</Text>
+        </Pressable>
         <Text style={[styles.title, { color: theme.text }]}>
           Buy Data Only eSIM for <Text style={{ color: theme.primary }}>{title}</Text>
         </Text>
@@ -93,7 +144,10 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               value={search}
-              onChangeText={setSearch}
+              onChangeText={(value) => {
+                setSearch(value);
+                if (value.trim().length < 2) setSuggestions([]);
+              }}
               placeholder="Search eSIM plans for 170+ Countries"
               placeholderTextColor={theme.textSecondary}
               autoCorrect={false}
@@ -101,7 +155,7 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
             />
           </View>
 
-          {suggestions.length > 0 && (
+          {search.trim().length >= 2 && suggestions.length > 0 && (
             <View style={[styles.suggestions, { backgroundColor: theme.ground, borderColor: theme.border }]}>
               {suggestions.map((item) => (
                 <Pressable
@@ -184,9 +238,14 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
                   </View>
                 )}
 
-                <Pressable style={[styles.buyButton, { backgroundColor: theme.primary }]} onPress={() => router.push('/(auth)/login')}>
-                  <Text style={styles.buyButtonText}>Buy Now</Text>
-                  <Ionicons name="arrow-forward" size={18} color="#fff" />
+                <Pressable
+                  style={[styles.buyButton, { backgroundColor: theme.primary, opacity: cartReady ? 1 : 0.6 }]}
+                  disabled={!cartReady || !selectedProduct}
+                  onPress={handleAddToCart}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="cart-outline" size={18} color="#fff" />
+                  <Text style={styles.buyButtonText}>Add to Cart</Text>
                 </Pressable>
               </>
             )}
@@ -197,6 +256,68 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
         <CountryFaq coverage={coverage} />
         <Footer />
       </ScrollView>
+      <Modal
+        visible={loginVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => { if (!loginLoading) setLoginVisible(false); }}
+      >
+        <View style={styles.loginModalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => { if (!loginLoading) setLoginVisible(false); }}
+            accessibilityLabel="Close sign-in dialog"
+          />
+          <KeyboardAvoidingView style={styles.loginModalKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={styles.loginModalCard}>
+              <View style={styles.loginModalHeader}>
+                <View style={styles.loginModalIcon}><Ionicons name="cart-outline" size={22} color={theme.primary} /></View>
+                <Pressable onPress={() => setLoginVisible(false)} hitSlop={10} disabled={loginLoading} accessibilityLabel="Close sign-in dialog">
+                  <Ionicons name="close" size={23} color="#667085" />
+                </Pressable>
+              </View>
+              <View style={styles.loginModalCopy}>
+                <Text style={styles.loginModalTitle}>Sign in to add this plan</Text>
+                <Text style={styles.loginModalSubtitle}>Sign in to your eSIMify account and we&apos;ll add your selected plan to the basket.</Text>
+              </View>
+              <TextInput
+                style={styles.loginInput}
+                value={loginEmail}
+                onChangeText={(value) => { setLoginEmail(value); setLoginError(''); }}
+                placeholder="Email address"
+                placeholderTextColor="#98A2B3"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                autoComplete="email"
+                editable={!loginLoading}
+              />
+              <View style={styles.loginPasswordWrap}>
+                <TextInput
+                  style={styles.loginPasswordInput}
+                  value={loginPassword}
+                  onChangeText={(value) => { setLoginPassword(value); setLoginError(''); }}
+                  placeholder="Password"
+                  placeholderTextColor="#98A2B3"
+                  secureTextEntry={!showLoginPassword}
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  editable={!loginLoading}
+                  onSubmitEditing={() => void handleLoginAndAdd()}
+                  returnKeyType="done"
+                />
+                <Pressable onPress={() => setShowLoginPassword((visible) => !visible)} hitSlop={10} accessibilityLabel={showLoginPassword ? 'Hide password' : 'Show password'}>
+                  <Ionicons name={showLoginPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color="#667085" />
+                </Pressable>
+              </View>
+              {!!loginError && <Text style={styles.loginError} accessibilityRole="alert">{loginError}</Text>}
+              <Pressable style={[styles.loginSubmit, loginLoading && styles.loginSubmitDisabled]} onPress={() => void handleLoginAndAdd()} disabled={loginLoading}>
+                {loginLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.loginSubmitText}>Sign In & Add to Cart</Text>}
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -234,7 +355,7 @@ function HowStep({ image, icon, title, text }: { image?: number; icon?: keyof ty
 }
 
 function CountryFaq({ coverage }: { coverage: string[] }) {
-  const [openFaq, setOpenFaq] = useState(0);
+  const [openFaq, setOpenFaq] = useState(-1);
   const faqItems = [
     {
       question: 'How do I activate my eSIM?',
@@ -298,6 +419,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scrollContent: { paddingBottom: 0, backgroundColor: '#ffffff' },
   pageContent: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 18, backgroundColor: '#ffffff' },
+  backButton: { minHeight: 36, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 },
+  backText: { fontSize: 13, fontFamily: 'Lexend_500Medium' },
   title: { fontSize: 26, lineHeight: 35, fontFamily: 'Lexend_600SemiBold' },
   body: { fontSize: 14, lineHeight: 22, fontFamily: 'Lexend_500Medium' },
   searchContainer: { position: 'relative', zIndex: 10, elevation: 10 },
@@ -323,6 +446,21 @@ const styles = StyleSheet.create({
   coverage: { borderRadius: 12, padding: 14, gap: 6 },
   buyButton: { minHeight: 48, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   buyButtonText: { color: '#fff', fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
+  loginModalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 24, backgroundColor: 'rgba(16,24,40,0.58)' },
+  loginModalKeyboard: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+  loginModalCard: { width: '100%', padding: 24, borderWidth: 1, borderColor: '#EAECF0', borderRadius: 20, backgroundColor: '#fff', gap: 16, elevation: 20, shadowColor: '#101828', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.2, shadowRadius: 24 },
+  loginModalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  loginModalIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: '#E6F5EC' },
+  loginModalCopy: { gap: 6 },
+  loginModalTitle: { color: '#16201c', fontSize: 21, lineHeight: 28, fontFamily: 'Lexend_600SemiBold' },
+  loginModalSubtitle: { color: '#667085', fontSize: 13, lineHeight: 20, fontFamily: 'Lexend_500Medium' },
+  loginInput: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 11, backgroundColor: '#fff', color: '#16201c', fontSize: 14, fontFamily: 'Lexend_500Medium' },
+  loginPasswordWrap: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: '#D0D5DD', borderRadius: 11, backgroundColor: '#fff' },
+  loginPasswordInput: { flex: 1, minHeight: 50, color: '#16201c', fontSize: 14, fontFamily: 'Lexend_500Medium' },
+  loginError: { marginTop: -8, color: '#b42318', fontSize: 12, lineHeight: 17, fontFamily: 'Lexend_500Medium' },
+  loginSubmit: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 2, borderRadius: 11, backgroundColor: '#157a49' },
+  loginSubmitDisabled: { opacity: 0.65 },
+  loginSubmitText: { color: '#fff', fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
   howSection: { padding: 20, backgroundColor: '#f7faff', gap: 18 },
   sectionHeading: { color: '#171717', fontSize: 24, lineHeight: 32, textAlign: 'center', fontFamily: 'Lexend_600SemiBold' },
   accent: { color: '#2f6bc8' },

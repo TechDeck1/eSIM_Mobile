@@ -7,12 +7,8 @@ export type RegisterPayload = {
   email: string;
   password: string;
   firstName: string;
-  lastName: string;
-};
-
-export type AuthTokens = {
-  accessToken: string;
-  refreshToken: string;
+  lastName?: string;
+  phoneNumber?: string;
 };
 
 export type User = {
@@ -20,5 +16,21 @@ export type User = {
   email: string;
   firstName: string;
   lastName: string;
-  createdAt: string;
+  createdAt?: string;
+  phoneNumber?: string | null;
+  userCreatedDate?: string | null;
+};
+
+export type BackendAuthResponse = {
+  success?: boolean;
+  Success?: boolean;
+  message?: string | null;
+  Message?: string | null;
+  errorMessage?: string | null;
+  errors?: Record<string, string | string[]>;
+  token?: string | null;
+  email?: string | null;
+  isValid?: boolean;
+  name?: string | null;
+  role?: string | null;
 };

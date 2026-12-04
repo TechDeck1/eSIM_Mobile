@@ -16,6 +16,7 @@ export type CountryProduct = {
   productPricePublic: number;
   productCurrency: string;
   productCurrencySymbol: string;
+  productPlanTypeUid?: string;
   productbltpnt1?: string;
   productbltpnt2?: string;
   productbltpnt3?: string;

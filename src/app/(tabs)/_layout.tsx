@@ -1,28 +1,21 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { useTheme } from '@/theme';
+import { useStore } from '@/store';
+import { loginHref } from '@/utils/auth-navigation';
 
 export default function TabsLayout() {
   const theme = useTheme();
+  const pathname = usePathname();
+  const { isAuthReady, user } = useStore();
+  if (!isAuthReady) return null;
+  if (!user) return <Redirect href={loginHref(pathname)} />;
 
   return (
-    <Tabs
+    <Stack
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: theme.textSecondary,
-        tabBarStyle: {
-          backgroundColor: theme.ground,
-          borderTopColor: theme.border,
-        },
-        tabBarLabelStyle: {
-          fontFamily: 'Lexend_500Medium',
-          fontSize: 11,
-        },
+        contentStyle: { backgroundColor: theme.ground },
       }}
-    >
-      <Tabs.Screen name="home" options={{ title: 'Home' }} />
-      <Tabs.Screen name="esims" options={{ title: 'My eSIMs' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
-    </Tabs>
+    />
   );
 }
