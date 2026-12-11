@@ -19,7 +19,7 @@ import { AddressCollectionMode, CollectionMode, useStripe } from '@stripe/stripe
 import { useStore } from '@/store';
 import { getSupportedDeviceNames } from '@/services/deviceService';
 import { getCountries } from '@/services/countryService';
-import { createMobilePaymentIntent, getSavedOrderAddress } from '@/services/checkoutService';
+import { createMobilePaymentIntent, getCheckoutProfileDetails } from '@/services/checkoutService';
 import { getProfile } from '@/services/profileService';
 import { AuthLoadingOverlay } from '@/components/AuthLoadingOverlay';
 import { loginHref } from '@/utils/auth-navigation';
@@ -59,22 +59,22 @@ export function CartDrawer() {
     let active = true;
     Promise.all([
       getCountries().catch(() => []),
-      getSavedOrderAddress(user.email).catch(() => null),
+      getCheckoutProfileDetails().catch(() => null),
       getProfile(user.email).catch(() => null),
     ]).then(([availableCountries, saved, profile]) => {
       if (!active) return;
       setCountries(availableCountries);
       setAddress({
-        email: saved?.shippingAddressEmail ?? profile?.email ?? user.email,
-        firstName: saved?.shippingAddressFirstname ?? profile?.firstName ?? user.firstName ?? '',
-        lastName: saved?.shippingAddressLastname ?? profile?.lastName ?? user.lastName ?? '',
-        company: saved?.shippingAddressCompany ?? '',
-        addressLine1: saved?.shippingAddress1 ?? '',
-        addressLine2: saved?.shippingAddress2 ?? '',
-        city: saved?.shippingAddressCity ?? '',
-        state: saved?.shippingAddressState ?? '',
-        country: saved?.shippingAddressCountry ?? '',
-        postalCode: saved?.shippingAddressPostCode ?? '',
+        email: saved?.email ?? profile?.email ?? user.email,
+        firstName: saved?.firstName ?? profile?.firstName ?? user.firstName ?? '',
+        lastName: saved?.lastName ?? profile?.lastName ?? user.lastName ?? '',
+        company: '',
+        addressLine1: saved?.address ?? '',
+        addressLine2: '',
+        city: saved?.city ?? '',
+        state: saved?.state ?? '',
+        country: saved?.country ?? '',
+        postalCode: saved?.zipCode ?? '',
       });
       setFormReady(true);
     });
@@ -290,18 +290,41 @@ export function CartDrawer() {
                     </View>
                     {!!formError && <View style={styles.formError}><Ionicons name="alert-circle-outline" size={18} color="#b42318" /><Text style={styles.formErrorText}>{formError}</Text></View>}
                     <View style={styles.totalRow}><Text style={styles.totalLabel}>Payable Amount</Text><Text style={styles.totalValue}>{cartItem.currencySymbol}{cartItem.price.toFixed(2)} {cartItem.currency}</Text></View>
-                    <View style={styles.actionsRow}>
-                      <Pressable style={[styles.deleteButton, styles.actionFlex]} onPress={removeCartItem}>
-                        <Ionicons name="trash-outline" size={17} color="#B42318" />
-                        <Text style={styles.deleteText}>Delete Item</Text>
-                      </Pressable>
+
+                    {/* Buttons are stacked so "Continue to Payment" always has the full width. */}
+                    <View style={styles.actionsColumn}>
                       {!formReady ? (
-                        <ActivityIndicator color="#208e63" style={styles.formLoading} />
+                        <View style={styles.formLoading}>
+                          <ActivityIndicator color="#208e63" />
+                        </View>
                       ) : (
-                        <Pressable style={({ pressed }) => [styles.continueButton, styles.actionFlex, pressed && styles.pressed]} onPress={() => void continueToPayment()} disabled={loading}>
-                          {loading ? <ActivityIndicator color="#fff" /> : <><Text style={styles.continueText}>Continue to Payment</Text><Ionicons name="arrow-forward" size={18} color="#fff" /></>}
+                        <Pressable
+                          style={({ pressed }) => [styles.continueButton, (pressed || loading) && styles.pressed]}
+                          onPress={() => void continueToPayment()}
+                          disabled={loading}
+                          accessibilityRole="button"
+                          accessibilityLabel="Continue to payment"
+                        >
+                          {loading ? (
+                            <ActivityIndicator color="#fff" />
+                          ) : (
+                            <>
+                              <Text style={styles.continueText} numberOfLines={1}>Continue to Payment</Text>
+                              <Ionicons name="arrow-forward" size={18} color="#fff" />
+                            </>
+                          )}
                         </Pressable>
                       )}
+                      <Pressable
+                        style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                        onPress={removeCartItem}
+                        disabled={loading}
+                        accessibilityRole="button"
+                        accessibilityLabel="Delete item"
+                      >
+                        <Ionicons name="trash-outline" size={17} color="#B42318" />
+                        <Text style={styles.deleteText} numberOfLines={1}>Delete Item</Text>
+                      </Pressable>
                     </View>
                   </View>
                 </>
@@ -319,7 +342,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end' },
   backdrop: { flex: 1, backgroundColor: '#101828' },
   panel: { height: '100%', backgroundColor: '#fff', elevation: 20 },
-  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: 1, borderBottomColor: '#EAECF0' },
+  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#EAECF0' },
   headerTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerTitle: { color: '#16201c', fontSize: 19, fontFamily: 'Lexend_600SemiBold' },
   countBadge: { minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#157a49' },
@@ -356,17 +379,16 @@ const styles = StyleSheet.create({
   deviceResult: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   deviceName: { flex: 1, color: '#344054', fontSize: 12, fontFamily: 'Lexend_500Medium' },
   deviceNote: { color: '#667085', fontSize: 11, lineHeight: 16, fontFamily: 'Lexend_500Medium' },
-  summary: { padding: 20, borderTopWidth: 1, borderTopColor: '#EAECF0', gap: 15 },
+  summary: { padding: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#EAECF0', gap: 15 },
   totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  actionFlex: { flex: 1 },
+  actionsColumn: { gap: 10, alignSelf: 'stretch' },
   totalLabel: { color: '#667085', fontSize: 14, fontFamily: 'Lexend_500Medium' },
   totalAmount: { color: '#344054', fontSize: 14, fontFamily: 'Lexend_500Medium' },
   totalLabelStrong: { color: '#16201c', fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
   totalAmountStrong: { color: '#16201c', fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
-  deleteButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderWidth: 1, borderColor: '#FDA29B', borderRadius: 10 },
+  deleteButton: { minHeight: 46, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 16, borderRadius: 12, backgroundColor: '#FEF3F2' },
   deleteText: { color: '#B42318', fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
-  formLoading: { marginTop: 30 },
+  formLoading: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   readonlyCard: { padding: 18, borderRadius: 14, borderWidth: 1, borderColor: '#eaece9', backgroundColor: '#fff', gap: 17 },
   sectionTitle: { color: '#16201c', fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
   readonlyGrid: { gap: 10 },
@@ -377,8 +399,8 @@ const styles = StyleSheet.create({
   formError: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 11, borderRadius: 9, backgroundColor: '#fef3f2' },
   formErrorText: { flex: 1, color: '#b42318', fontSize: 12, lineHeight: 18, fontFamily: 'Lexend_500Medium' },
   totalValue: { color: '#16201c', fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
-  continueButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 10, backgroundColor: '#208e63' },
-  continueText: { color: '#fff', fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
+  continueButton: { minHeight: 52, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18, borderRadius: 12, backgroundColor: '#208e63' },
+  continueText: { flexShrink: 1, color: '#fff', fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
   pressed: { opacity: 0.8 },
   paymentSuccess: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 28, gap: 16 },
   paymentSuccessIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: '#157a49' },

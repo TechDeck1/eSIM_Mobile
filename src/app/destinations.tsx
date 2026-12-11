@@ -16,8 +16,8 @@ import { Footer } from '@/components/Footer';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { getCountries } from '@/services/countryService';
-import type { Country } from '@/types/country';
+import { getCountries, searchDestinations } from '@/services/countryService';
+import type { Country, DestinationSearchResult } from '@/types/country';
 import { countryImageUrl, countrySlug } from '@/utils/country';
 
 // Same flag artwork as the web (the flag-icons library), 4:3 SVG
@@ -104,6 +104,7 @@ function Flag({ iso2, compact }: { iso2?: string; compact: boolean }) {
 
 type CardProps = {
   country: Country;
+  displayName?: string;
   width: number;
   height: number;
   radius: number;
@@ -111,7 +112,7 @@ type CardProps = {
   onPress: () => void;
 };
 
-function CountryCard({ country, width, height, radius, compact, onPress }: CardProps) {
+function CountryCard({ country, displayName = country.countryName, width, height, radius, compact, onPress }: CardProps) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = countryImageUrl(country.countryImage);
 
@@ -119,7 +120,7 @@ function CountryCard({ country, width, height, radius, compact, onPress }: CardP
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${country.countryName} eSIM plans`}
+      accessibilityLabel={`${displayName} eSIM plans`}
       style={({ pressed }) => [
         s.cardShadow,
         { width, height, borderRadius: radius },
@@ -157,7 +158,7 @@ function CountryCard({ country, width, height, radius, compact, onPress }: CardP
           <View style={[s.cardTop, compact && s.cardTopCompact]}>
             <Flag iso2={country.isO2Code ?? country.iso2Code} compact={compact} />
             <Text style={[s.countryName, compact && s.countryNameCompact]} numberOfLines={2}>
-              {country.countryName}
+              {displayName}
             </Text>
           </View>
 
@@ -184,6 +185,13 @@ function CountryCard({ country, width, height, radius, compact, onPress }: CardP
   );
 }
 
+type DestinationCardItem = {
+  key: string;
+  country: Country;
+  displayName: string;
+  routeCountryName: string;
+};
+
 export default function DestinationsScreen() {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
@@ -193,6 +201,9 @@ export default function DestinationsScreen() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeFilter, setActiveFilter] = useState(ALL);
   const [countries, setCountries] = useState<Country[]>([]);
+  const [searchResults, setSearchResults] = useState<DestinationSearchResult[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
@@ -215,17 +226,74 @@ export default function DestinationsScreen() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    const term = searchTerm.trim();
+    if (term.length < 2) {
+      setSearchResults([]);
+      setSearchLoading(false);
+      setSearchError(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchResults([]);
+    setSearchLoading(true);
+    setSearchError(false);
+    const timeout = setTimeout(() => {
+      searchDestinations(term)
+        .then((results) => { if (!cancelled) setSearchResults(results); })
+        .catch(() => {
+          if (!cancelled) {
+            setSearchResults([]);
+            setSearchError(true);
+          }
+        })
+        .finally(() => { if (!cancelled) setSearchLoading(false); });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [searchTerm]);
+
   const filteredDestinations = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
+    if (term.length >= 2) {
+      return searchResults
+        .filter((result) => result.productExists)
+        .filter((result) => activeFilter === ALL || POPULAR_COUNTRY_NAMES.has(result.country.toLowerCase()))
+        .map((result, index): DestinationCardItem => {
+          const country = countries.find((item) =>
+            item.countryName.toLowerCase() === result.country.toLowerCase() ||
+            (!!result.countryCode && (item.iso2Code?.toLowerCase() === result.countryCode.toLowerCase() || item.countryCode.toLowerCase() === result.countryCode.toLowerCase())),
+          ) ?? {
+            countryId: 0,
+            countryName: result.country,
+            countryCode: result.countryCode ?? '',
+            iso2Code: result.countryCode ?? undefined,
+            productExists: true,
+          };
+
+          return {
+            key: `${result.city ?? 'country'}-${result.countryCode ?? result.country}-${index}`,
+            country,
+            displayName: result.displayName,
+            routeCountryName: result.country,
+          };
+        });
+    }
+
     return countries
-      .filter((c) => {
-        const matchesFilter =
-          activeFilter === ALL || POPULAR_COUNTRY_NAMES.has(c.countryName.toLowerCase());
-        const matchesSearch = !term || c.countryName.toLowerCase().includes(term);
-        return matchesFilter && matchesSearch;
-      })
-      .sort((a, b) => a.countryName.localeCompare(b.countryName));
-  }, [countries, activeFilter, searchTerm]);
+      .filter((country) => activeFilter === ALL || POPULAR_COUNTRY_NAMES.has(country.countryName.toLowerCase()))
+      .sort((a, b) => a.countryName.localeCompare(b.countryName))
+      .map((country) => ({
+        key: `country-${country.countryId}`,
+        country,
+        displayName: country.countryName,
+        routeCountryName: country.countryName,
+      }));
+  }, [countries, searchResults, activeFilter, searchTerm]);
 
   // Breakpoints follow the screen width; card width follows the real list width
   const layout = getLayout(windowWidth);
@@ -238,16 +306,17 @@ export default function DestinationsScreen() {
   const onLayout = (e: LayoutChangeEvent) => setListWidth(e.nativeEvent.layout.width);
 
   const renderItem = useCallback(
-    ({ item }: { item: Country }) => (
+    ({ item }: { item: DestinationCardItem }) => (
       // With one column there is no row wrapper, so the side padding goes here
       <View style={columns === 1 && { paddingHorizontal: gridPadding }}>
         <CountryCard
-          country={item}
+          country={item.country}
+          displayName={item.displayName}
           width={cardWidth}
           height={cardHeight}
           radius={cardRadius}
           compact={isTablet}
-          onPress={() => router.push(`/travel-esim-${countrySlug(item.countryName)}` as never)}
+          onPress={() => router.push(`/travel-esim-${countrySlug(item.routeCountryName)}` as never)}
         />
       </View>
     ),
@@ -331,17 +400,25 @@ export default function DestinationsScreen() {
   );
 
   let emptyView;
-  if (loading) {
+  if (searchLoading) {
+    emptyView = (
+      <View style={s.state}>
+        <Text style={s.stateText}>Searching destinationsâ€¦</Text>
+      </View>
+    );
+  } else if (loading) {
     emptyView = (
       <View style={s.state}>
         <Text style={s.stateText}>Loading destinations…</Text>
       </View>
     );
   } else {
-    const message = loadError
+    const message = searchError
+      ? "We couldn't search destinations right now. Please try again."
+      : loadError
       ? "We couldn't load destinations right now. Please try again shortly."
       : searchTerm
-        ? `No destinations match "${searchTerm}". Try another country name.`
+        ? `No destinations match "${searchTerm}". Try another city or country name.`
         : 'No destinations in this category yet.';
     emptyView = (
       <View style={[s.state, s.emptyBox, { marginHorizontal: sidePadding }]}>
@@ -358,7 +435,7 @@ export default function DestinationsScreen() {
         key={`grid-${columns}`}
         onLayout={onLayout}
         data={filteredDestinations}
-        keyExtractor={(item) => String(item.countryId)}
+        keyExtractor={(item) => item.key}
         renderItem={renderItem}
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { gap, paddingHorizontal: gridPadding } : undefined}

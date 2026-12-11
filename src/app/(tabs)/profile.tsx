@@ -3,13 +3,13 @@ import { ActivityIndicator, ScrollView, View, Text, StyleSheet, TouchableOpacity
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/theme';
+import { lightTheme as theme, type Theme } from '@/theme';
+import { SIGN_IN_METHODS } from '@/constants/auth';
 import { useStore } from '@/store';
 import { getProfile } from '@/services/profileService';
 import type { User } from '@/types/auth';
 
 export default function ProfileScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const { user, signOut } = useStore();
   const [profile, setProfile] = useState<User | null>(user);
@@ -68,11 +68,13 @@ export default function ProfileScreen() {
           <InfoRow icon="calendar-outline" label="Member since" value={formatDate(memberSince)} theme={theme} last />
         </View>
 
-        <TouchableOpacity style={[styles.actionButton, { borderColor: theme.border }]} onPress={() => router.push('/change-password')}>
-          <Ionicons name="lock-closed-outline" size={19} color={theme.text} />
-          <Text style={[styles.actionText, { color: theme.text }]}>Change password</Text>
-          <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
-        </TouchableOpacity>
+        {profile?.signInMethod?.toLowerCase() === SIGN_IN_METHODS.MANUAL.toLowerCase() && (
+          <TouchableOpacity style={[styles.actionButton, { borderColor: theme.border }]} onPress={() => router.push('/change-password')}>
+            <Ionicons name="lock-closed-outline" size={19} color={theme.text} />
+            <Text style={[styles.actionText, { color: theme.text }]}>Change password</Text>
+            <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity style={[styles.logoutButton, { borderColor: theme.error }]} onPress={onLogout}>
           <Ionicons name="log-out-outline" size={19} color={theme.error} />
@@ -84,7 +86,7 @@ export default function ProfileScreen() {
 }
 
 function InfoRow({ icon, label, value, theme, last = false }: {
-  icon: keyof typeof Ionicons.glyphMap; label: string; value: string; theme: ReturnType<typeof useTheme>; last?: boolean;
+  icon: keyof typeof Ionicons.glyphMap; label: string; value: string; theme: Theme; last?: boolean;
 }) {
   return (
     <View style={[styles.infoRow, !last && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>

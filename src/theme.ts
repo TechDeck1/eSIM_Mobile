@@ -1,6 +1,6 @@
 import { useColorScheme } from 'react-native';
 
-const lightTheme = {
+export const lightTheme = {
   ground: '#FFFFFF',
   surface: '#F2FAF5',
   primary: '#157a49',

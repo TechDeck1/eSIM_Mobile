@@ -26,7 +26,7 @@ export function Footer() {
           <Image source={require('@/assets/images/icon.png')} style={foot.logo} resizeMode="contain" />
           <Text style={foot.brandText}>Global data plans for people with somewhere to be. Simple, instant and privately affordable.</Text>
           <View style={foot.social}>
-            <TouchableOpacity onPress={() => Linking.openURL('https://www.instagram.com/esimifyme/')} style={foot.socialBtn}>
+            <TouchableOpacity onPress={() => Linking.openURL('https://www.instagram.com/esimify.me')} style={foot.socialBtn}>
               <Ionicons name="logo-instagram" size={20} color={C.white} />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => Linking.openURL('https://www.facebook.com/profile.php?id=61556793082022')} style={foot.socialBtn}>
@@ -52,6 +52,9 @@ export function Footer() {
             <TouchableOpacity onPress={() => router.push('/welcome')}><Text style={foot.link}>Device Compatibility</Text></TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/faq')}><Text style={foot.link}>FAQs</Text></TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/support')}><Text style={foot.link}>Customer Support</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/privacy-policy')}><Text style={foot.link}>Privacy Policy</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/terms-of-service')}><Text style={foot.link}>Terms of Services</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => Linking.openURL('https://www.esimify.me/cancellation-and-refund-policy')}><Text style={foot.link}>Refund Policy</Text></TouchableOpacity>
           </View>
         </View>
       </View>

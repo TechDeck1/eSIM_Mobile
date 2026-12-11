@@ -15,8 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavBar } from '@/components/NavBar';
 import { Footer } from '@/components/Footer';
 import { useEffect, useState } from 'react';
-import { searchCountries } from '@/services/countryService';
-import type { Country } from '@/types/country';
+import { searchDestinations } from '@/services/countryService';
+import type { DestinationSearchResult } from '@/types/country';
 import { countrySlug } from '@/utils/country';
 
 const C = {
@@ -90,14 +90,14 @@ function HeroSection({
   onSearch,
   onSearchSubmit,
   onPopularPress,
-  onSelectCountry,
+  onSelectDestination,
   suggestions,
 }: {
   onSearch: (q: string) => void;
   onSearchSubmit: (q: string) => void;
   onPopularPress: (name: string) => void;
-  onSelectCountry: (country: Country) => void;
-  suggestions: Country[];
+  onSelectDestination: (destination: DestinationSearchResult) => void;
+  suggestions: DestinationSearchResult[];
 }) {
   const [query, setQuery] = useState('');
 
@@ -159,14 +159,14 @@ function HeroSection({
 
           {suggestions.length > 0 && (
             <View style={hero.suggestions}>
-              {suggestions.map((country) => (
+                {suggestions.map((destination, index) => (
                 <TouchableOpacity
-                  key={`${country.countryId}-${country.countryName}`}
+                  key={`${destination.city ?? 'country'}-${destination.countryCode ?? destination.country}-${index}`}
                   style={hero.suggestion}
-                  onPress={() => onSelectCountry(country)}
+                  onPress={() => onSelectDestination(destination)}
                   accessibilityRole="button"
                 >
-                  <Text style={hero.suggestionText}>{country.countryName}</Text>
+                  <Text style={hero.suggestionText}>{destination.displayName}</Text>
                   <Ionicons name="chevron-forward" size={16} color={C.gray} />
                 </TouchableOpacity>
               ))}
@@ -612,7 +612,7 @@ const cta = StyleSheet.create({
 export default function WelcomeScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
-  const [countrySuggestions, setCountrySuggestions] = useState<Country[]>([]);
+  const [countrySuggestions, setCountrySuggestions] = useState<DestinationSearchResult[]>([]);
 
   useEffect(() => {
     const term = searchQuery.trim();
@@ -622,9 +622,9 @@ export default function WelcomeScreen() {
 
     let cancelled = false;
     const timeout = setTimeout(() => {
-      searchCountries(term)
-        .then((countries) => {
-          if (!cancelled) setCountrySuggestions(countries.slice(0, 8));
+      searchDestinations(term)
+        .then((destinations) => {
+          if (!cancelled) setCountrySuggestions(destinations.slice(0, 8));
         })
         .catch(() => {
           if (!cancelled) setCountrySuggestions([]);
@@ -653,16 +653,16 @@ function goDestinations() {
     if (term.length < 2) return;
 
     try {
-      const countries = await searchCountries(term);
+      const destinations = await searchDestinations(term);
       const normalizedTerm = term.toLowerCase();
-      const match = countries.find((country) =>
-        [country.countryName, country.countryCode, country.iso2Code].some(
+      const match = destinations.find((destination) =>
+        [destination.displayName, destination.city, destination.country].some(
           (value) => value?.toLowerCase() === normalizedTerm,
         ),
-      ) ?? (countries.length === 1 ? countries[0] : undefined);
+      ) ?? (destinations.length === 1 ? destinations[0] : undefined);
 
-      if (match) handleSelectCountry(match);
-      else setCountrySuggestions(countries.slice(0, 8));
+      if (match) handleSelectDestination(match);
+      else setCountrySuggestions(destinations.slice(0, 8));
     } catch {
       setCountrySuggestions([]);
     }
@@ -672,10 +672,10 @@ function goDestinations() {
     router.push(`/travel-plan-${countrySlug(name)}` as never);
   }
 
-  function handleSelectCountry(country: Country) {
+  function handleSelectDestination(destination: DestinationSearchResult) {
     setSearchQuery('');
     setCountrySuggestions([]);
-    router.push(`/travel-plan-${countrySlug(country.countryName)}` as never);
+    router.push(`/travel-plan-${countrySlug(destination.country)}` as never);
   }
 
   return (
@@ -689,7 +689,7 @@ function goDestinations() {
           onSearch={handleSearch}
           onSearchSubmit={handleSearchSubmit}
           onPopularPress={handlePopular}
-          onSelectCountry={handleSelectCountry}
+          onSelectDestination={handleSelectDestination}
           suggestions={countrySuggestions}
         />
         <FeatureStrip />

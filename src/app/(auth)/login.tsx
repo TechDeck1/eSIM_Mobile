@@ -15,7 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { signinVectorUri } from '@/assets/auth-images';
-import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { SocialSignInOptions } from '@/components/SocialSignInOptions';
 import { AuthLoadingOverlay } from '@/components/AuthLoadingOverlay';
 import { useAuthBackToWelcome } from '@/hooks/use-auth-back-to-welcome';
 import { safeAuthReturnPath } from '@/utils/auth-navigation';
@@ -118,13 +118,7 @@ export default function LoginScreen() {
             <Text style={styles.buttonText}>Sign In</Text>
           </TouchableOpacity>
 
-          <View style={styles.separator}>
-            <View style={styles.separatorLine} />
-            <Text style={styles.separatorText}>OR</Text>
-            <View style={styles.separatorLine} />
-          </View>
-
-          <GoogleSignInButton onPress={() => void onGoogleSignIn()} disabled={loading} />
+          <SocialSignInOptions onGooglePress={() => void onGoogleSignIn()} disabled={loading} />
 
           <TouchableOpacity onPress={() => router.replace({ pathname: '/(auth)/register', params: { returnTo: returnPath as string } })}>
             <Text style={styles.noAccount}>
@@ -212,9 +206,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonText: { color: '#fff', fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
-  separator: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 },
-  separatorLine: { flex: 1, height: 1, backgroundColor: '#EAECE9' },
-  separatorText: { color: '#98A2B3', fontSize: 11, fontFamily: 'Lexend_500Medium' },
   noAccount: {
     marginTop: 10,
     fontSize: 13,

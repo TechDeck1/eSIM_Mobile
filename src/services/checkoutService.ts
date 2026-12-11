@@ -1,6 +1,6 @@
 import { get, post } from '@/api/request';
 import { API_ENDPOINTS, STRIPE_PUBLISHABLE_KEY } from '@/config/api';
-import type { BillingAddress, SavedOrderAddress } from '@/types/checkout';
+import type { BillingAddress, CheckoutProfileDetails } from '@/types/checkout';
 import type { CartItem } from '@/types/cart';
 
 type PaymentIntentResponse = {
@@ -12,16 +12,17 @@ type PaymentIntentResponse = {
   PublishableKey?: string;
 };
 
-export async function getSavedOrderAddress(email: string): Promise<SavedOrderAddress | null> {
-  if (!email) return null;
-  const response = await get<SavedOrderAddress | string>(API_ENDPOINTS.checkout.billingAddress(email));
+export type MobileCheckoutDetails = { flow: 'paymentSheet'; clientSecret: string; paymentIntentId: string };
+
+export async function getCheckoutProfileDetails(): Promise<CheckoutProfileDetails | null> {
+  const response = await get<CheckoutProfileDetails | string>(API_ENDPOINTS.users.checkoutDetails);
   return response.data && typeof response.data === 'object' ? response.data : null;
 }
 
 export async function createMobilePaymentIntent(
   product: CartItem,
   address: BillingAddress,
-): Promise<{ clientSecret: string; paymentIntentId: string }> {
+): Promise<MobileCheckoutDetails> {
   if (!/^pk_(test|live)_/.test(STRIPE_PUBLISHABLE_KEY)) {
     throw new Error('Secure in-app payment is not configured. Set EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY and rebuild the app.');
   }
@@ -68,5 +69,5 @@ export async function createMobilePaymentIntent(
   if (publishableKey.trim() !== STRIPE_PUBLISHABLE_KEY) {
     throw new Error('The mobile Stripe publishable key does not match the payment server configuration.');
   }
-  return { clientSecret, paymentIntentId };
+  return { flow: 'paymentSheet', clientSecret, paymentIntentId };
 }

@@ -1,6 +1,6 @@
 import { get } from '@/api/request';
 import { API_ENDPOINTS } from '@/config/api';
-import type { Country, CountryCoverageResponse, CountryProduct } from '@/types/country';
+import type { Country, CountryCoverageResponse, CountryProduct, DestinationSearchResult } from '@/types/country';
 
 function unwrap<T>(response: { data?: T } | T): T {
   return response && typeof response === 'object' && 'data' in response
@@ -14,12 +14,12 @@ export async function getCountries(): Promise<Country[]> {
   return Array.isArray(countries) ? countries : [];
 }
 
-export async function searchCountries(searchTerm: string): Promise<Country[]> {
-  const response = await get<Country[] | { data: Country[] }>(
-    API_ENDPOINTS.countries.search(searchTerm),
+export async function searchDestinations(searchTerm: string): Promise<DestinationSearchResult[]> {
+  const response = await get<DestinationSearchResult[] | { data: DestinationSearchResult[] }>(
+    API_ENDPOINTS.destinations.search(searchTerm),
   );
-  const countries = unwrap(response);
-  return Array.isArray(countries) ? countries : [];
+  const results = unwrap(response);
+  return Array.isArray(results) ? results : [];
 }
 
 export async function getProductsByCountry(

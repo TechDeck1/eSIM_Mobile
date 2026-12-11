@@ -3,13 +3,12 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/theme';
+import { lightTheme as theme, type Theme } from '@/theme';
 import { useStore } from '@/store';
 import { getMyOrders, getUsage } from '@/services/esimService';
 import type { ESimOrder, ESimUsage } from '@/types/esim';
 
 function PlanCard({ order }: { order: ESimOrder }) {
-  const theme = useTheme();
   const quota = order.dataQuotaBytes ?? (Number(order.dataQuotaMb) || 0) * 1024 * 1024;
   const used = Math.max(0, Math.min(quota, order.dataUsedBytes ?? 0));
   const remaining = Math.max(0, order.dataRemainingBytes ?? (quota - used));
@@ -65,7 +64,6 @@ function PlanCard({ order }: { order: ESimOrder }) {
 
 export default function MyPlansScreen() {
   const router = useRouter();
-  const theme = useTheme();
   const { user } = useStore();
   const userEmail = user?.email;
   const [orders, setOrders] = useState<ESimOrder[]>([]);
@@ -157,11 +155,11 @@ export default function MyPlansScreen() {
   );
 }
 
-function Detail({ label, value, theme }: { label: string; value: string; theme: ReturnType<typeof useTheme> }) {
+function Detail({ label, value, theme }: { label: string; value: string; theme: Theme }) {
   return <View style={[styles.detail, { backgroundColor: theme.ground }]}><Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text><Text style={[styles.detailValue, { color: theme.text }]}>{value}</Text></View>;
 }
 
-function statusColor(status: ESimOrder['planStatus'], theme: ReturnType<typeof useTheme>): string {
+function statusColor(status: ESimOrder['planStatus'], theme: Theme): string {
   if (status === 'ACTIVE') return '#16824a';
   if (status === 'EXPIRED') return '#c62828';
   return theme.textSecondary;

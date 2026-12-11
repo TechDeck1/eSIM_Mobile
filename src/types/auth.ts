@@ -19,6 +19,7 @@ export type User = {
   createdAt?: string;
   phoneNumber?: string | null;
   userCreatedDate?: string | null;
+  signInMethod?: string | null;
 };
 
 export type BackendAuthResponse = {
@@ -33,4 +34,5 @@ export type BackendAuthResponse = {
   isValid?: boolean;
   name?: string | null;
   role?: string | null;
+  signInMethod?: string | null;
 };

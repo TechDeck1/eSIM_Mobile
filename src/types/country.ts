@@ -9,6 +9,20 @@ export type Country = {
   type?: string;
 };
 
+export type DestinationSearchResult = {
+  city: string | null;
+  country: string;
+  countryCode: string | null;
+  productExists: boolean;
+  displayName: string;
+};
+
+export type CountryCoverageItem = {
+  code: string;
+  name: string;
+  flag: string;
+};
+
 export type CountryProduct = {
   stripeProductId: string;
   productName?: string;

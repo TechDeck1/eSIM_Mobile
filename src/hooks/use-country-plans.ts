@@ -1,15 +1,37 @@
 import { useEffect, useState } from 'react';
-import { getCountryCoverage, getProductsByCountry, searchCountries } from '@/services/countryService';
-import type { Country, CountryProduct } from '@/types/country';
+import { getCountries, getCountryCoverage, getProductsByCountry, searchDestinations } from '@/services/countryService';
+import type { Country, CountryCoverageItem, CountryProduct } from '@/types/country';
 
 function normalizeCountryName(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
 
+function parseIsoCodes(raw?: string | null): string[] {
+  if (!raw) return [];
+  return [...new Set(raw.split(',').map((code) => code.trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
+}
+
+function flagForCountryCode(code: string): string {
+  return String.fromCodePoint(...code.split('').map((character) => 127397 + character.charCodeAt(0)));
+}
+
+function coverageFromIsoCodes(codes: string[]): CountryCoverageItem[] {
+  let displayNames: Intl.DisplayNames | undefined;
+  try {
+    displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+  } catch {
+    displayNames = undefined;
+  }
+
+  return codes
+    .map((code) => ({ code, name: displayNames?.of(code) || code, flag: flagForCountryCode(code) }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 export function useCountryPlans(countryName: string) {
   const [country, setCountry] = useState<Country | null>(null);
   const [products, setProducts] = useState<CountryProduct[]>([]);
-  const [coverage, setCoverage] = useState<string[]>([]);
+  const [coverage, setCoverage] = useState<CountryCoverageItem[]>([]);
   const [loadingCountry, setLoadingCountry] = useState(Boolean(countryName));
   const [loadingPlans, setLoadingPlans] = useState(Boolean(countryName));
   const [error, setError] = useState('');
@@ -32,28 +54,55 @@ export function useCountryPlans(countryName: string) {
     setLoadingPlans(true);
 
     async function loadCountryPlans() {
-      const matches = await searchCountries(countryName);
+      const [matches, countries] = await Promise.all([
+        searchDestinations(countryName),
+        getCountries(),
+      ]);
       if (cancelled) return;
 
       const normalizedName = normalizeCountryName(countryName);
-      const exactCountry = matches.find((item) =>
-        [item.countryName, item.countryCode, item.iso2Code].some(
-          (value) => value && normalizeCountryName(value) === normalizedName,
-        ),
+      const destination = matches.find((item) =>
+        normalizeCountryName(item.country) === normalizedName,
+      ) ?? matches.find((item) =>
+        normalizeCountryName(item.displayName) === normalizedName,
       ) ?? matches[0];
+
+      const exactCountry = destination && countries.find((item) =>
+        normalizeCountryName(item.countryName) === normalizeCountryName(destination.country),
+      );
 
       if (!exactCountry) throw new Error(`We couldn't find ${countryName}.`);
 
-      setCountry(exactCountry);
+      /*
+       * The destination search returns city and country labels. Resolve the
+       * selected country against the country catalog for plan type and artwork.
+       */
+      const matchedCountry = countries.find((item) =>
+        [item.countryName, item.countryCode, item.iso2Code].some(
+          (value) => value && normalizeCountryName(value) === normalizedName,
+        ),
+      ) ?? exactCountry;
+
+      setCountry(matchedCountry);
       setLoadingCountry(false);
 
       const [countryProducts, countryCoverage] = await Promise.all([
-        getProductsByCountry(exactCountry.countryName, exactCountry.type).then((items) =>
-          items.length || !exactCountry.type
+        getProductsByCountry(matchedCountry.countryName, matchedCountry.type).then((items) =>
+          items.length || !matchedCountry.type
             ? items
-            : getProductsByCountry(exactCountry.countryName),
+            : getProductsByCountry(matchedCountry.countryName),
         ),
-        getCountryCoverage(exactCountry.countryName).catch(() => [] as string[]),
+        (async (): Promise<CountryCoverageItem[]> => {
+          const isRegion = matchedCountry.type?.trim().toLowerCase() === 'region';
+          const isoCodes = parseIsoCodes(matchedCountry.isO2Code?.trim() || matchedCountry.iso2Code?.trim());
+          if (isRegion) return isoCodes.length > 1 ? coverageFromIsoCodes(isoCodes) : [];
+
+          const regionNames = ['north america', 'europe', 'asia', 'south america', 'africa', 'oceania'];
+          if (regionNames.includes(matchedCountry.countryName.trim().toLowerCase())) return [];
+
+          const countryNames = await getCountryCoverage(matchedCountry.countryName).catch(() => [] as string[]);
+          return countryNames.map((name) => ({ code: '', name, flag: '' }));
+        })(),
       ]);
 
       if (cancelled) return;

@@ -6,14 +6,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { Footer } from '@/components/Footer';
 import { NavBar } from '@/components/NavBar';
 import { useCountryPlans } from '@/hooks/use-country-plans';
-import type { Country } from '@/types/country';
+import type { CountryCoverageItem, DestinationSearchResult } from '@/types/country';
 import { countryImageUrl, countrySlug } from '@/utils/country';
-import { searchCountries } from '@/services/countryService';
+import { searchDestinations } from '@/services/countryService';
 import { useStore } from '@/store';
 
 type CountryPlansScreenProps = {
   countryName: string;
 };
+
+const COVERAGE_PREVIEW_COUNT = 12;
 
 const theme = {
   ground: '#ffffff',
@@ -30,8 +32,9 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
   const { addToCart, openCart, cartReady, user, signIn } = useStore();
   const { country, products, coverage, loadingCountry, loadingPlans, error } = useCountryPlans(countryName);
   const [selectedId, setSelectedId] = useState('');
+  const [coverageExpanded, setCoverageExpanded] = useState(false);
   const [search, setSearch] = useState('');
-  const [suggestions, setSuggestions] = useState<Country[]>([]);
+  const [suggestions, setSuggestions] = useState<DestinationSearchResult[]>([]);
   const [loginVisible, setLoginVisible] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -39,6 +42,10 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
   const [loginLoading, setLoginLoading] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const title = country?.countryName ?? countryName ?? 'Destination';
+
+  useEffect(() => {
+    setCoverageExpanded(false);
+  }, [country?.countryName]);
   const selectedProduct = useMemo(
     () => products.find((item) => item.stripeProductId === selectedId) ?? products[0],
     [products, selectedId],
@@ -64,7 +71,7 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
 
     let cancelled = false;
     const timeout = setTimeout(() => {
-      searchCountries(term)
+      searchDestinations(term)
         .then((items) => { if (!cancelled) setSuggestions(items); })
         .catch(() => { if (!cancelled) setSuggestions([]); });
     }, 250);
@@ -159,11 +166,11 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
             <View style={[styles.suggestions, { backgroundColor: theme.ground, borderColor: theme.border }]}>
               {suggestions.map((item) => (
                 <Pressable
-                  key={`${item.countryId}-${item.countryName}`}
-                  onPress={() => selectCountry(item.countryName)}
+                  key={`${item.city ?? 'country'}-${item.countryCode ?? item.country}-${item.displayName}`}
+                  onPress={() => selectCountry(item.country)}
                   style={[styles.suggestion, { borderBottomColor: theme.border }]}
                 >
-                  <Text style={[styles.body, { color: theme.text }]}>{item.countryName}</Text>
+                  <Text style={[styles.body, { color: theme.text }]}>{item.displayName}</Text>
                   <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
                 </Pressable>
               ))}
@@ -232,9 +239,33 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
                 </View>
 
                 {coverage.length > 0 && (
-                  <View style={[styles.coverage, { backgroundColor: theme.surface }]}>
-                    <Text style={[styles.planName, { color: theme.text }]}>Coverage</Text>
-                    <Text style={[styles.body, { color: theme.textSecondary }]}>{coverage.join(', ')}</Text>
+                  <View style={[styles.coverage, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                    <View style={styles.coverageHeader}>
+                      <Text style={[styles.planName, { color: theme.text }]}>Coverage In</Text>
+                      <Text style={styles.coverageCount}>{coverage.length} {coverage.length === 1 ? 'country' : 'countries'}</Text>
+                    </View>
+                    <View style={styles.coverageCountries}>
+                      {coverage.slice(0, coverageExpanded ? undefined : COVERAGE_PREVIEW_COUNT).map((item) => (
+                        <View key={item.code || item.name} style={[styles.coverageCountry, { backgroundColor: theme.ground, borderColor: theme.border }]}>
+                          {!!item.flag && <Text style={styles.coverageFlag}>{item.flag}</Text>}
+                          <Text style={[styles.coverageCountryText, { color: theme.text }]} numberOfLines={1}>{item.name}</Text>
+                          {!!item.code && <Text style={styles.coverageCode}>{item.code}</Text>}
+                        </View>
+                      ))}
+                    </View>
+                    {coverage.length > COVERAGE_PREVIEW_COUNT && (
+                      <Pressable
+                        style={styles.coverageToggle}
+                        onPress={() => setCoverageExpanded((expanded) => !expanded)}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: coverageExpanded }}
+                      >
+                        <Text style={styles.coverageToggleText}>
+                          {coverageExpanded ? 'Show less' : `Show all ${coverage.length} countries`}
+                        </Text>
+                        <Ionicons name={coverageExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={theme.primary} />
+                      </Pressable>
+                    )}
                   </View>
                 )}
 
@@ -354,7 +385,7 @@ function HowStep({ image, icon, title, text }: { image?: number; icon?: keyof ty
   );
 }
 
-function CountryFaq({ coverage }: { coverage: string[] }) {
+function CountryFaq({ coverage }: { coverage: CountryCoverageItem[] }) {
   const [openFaq, setOpenFaq] = useState(-1);
   const faqItems = [
     {
@@ -367,7 +398,7 @@ function CountryFaq({ coverage }: { coverage: string[] }) {
     },
     {
       question: 'Which countries are covered?',
-      answer: coverage.length ? coverage.join(', ') : 'Coverage depends on the selected plan. Check the plan details above for supported destinations.',
+      answer: coverage.length ? 'Supported destinations are listed individually in the Coverage in section above.' : 'Coverage depends on the selected plan. Check the plan details above for supported destinations.',
     },
     {
       question: 'Can I use it on more than one device?',
@@ -443,7 +474,16 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
   detailText: { flex: 1 },
   planName: { fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
-  coverage: { borderRadius: 12, padding: 14, gap: 6 },
+  coverage: { borderRadius: 12, padding: 14, gap: 12, borderWidth: 1 },
+  coverageHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  coverageCount: { color: '#0d6efd', backgroundColor: 'rgba(13, 110, 253, 0.08)', paddingHorizontal: 12, paddingVertical: 4, overflow: 'hidden', borderRadius: 999, fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
+  coverageCountries: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  coverageCountry: { width: '48%', minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 10, borderWidth: 1 },
+  coverageFlag: { fontSize: 18, lineHeight: 22 },
+  coverageCountryText: { flex: 1, fontSize: 12, lineHeight: 16, fontFamily: 'Lexend_500Medium' },
+  coverageCode: { color: '#475569', backgroundColor: '#f1f5f9', overflow: 'hidden', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, fontSize: 10, fontFamily: 'Lexend_600SemiBold' },
+  coverageToggle: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderColor: '#0d6efd', borderRadius: 999 },
+  coverageToggleText: { color: '#0d6efd', fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
   buyButton: { minHeight: 48, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   buyButtonText: { color: '#fff', fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
   loginModalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 24, backgroundColor: 'rgba(16,24,40,0.58)' },

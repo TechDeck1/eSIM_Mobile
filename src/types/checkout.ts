@@ -11,15 +11,14 @@ export type BillingAddress = {
   postalCode: string;
 };
 
-export type SavedOrderAddress = {
-  shippingAddressEmail?: string;
-  shippingAddressFirstname?: string;
-  shippingAddressLastname?: string;
-  shippingAddressCompany?: string;
-  shippingAddress1?: string;
-  shippingAddress2?: string | null;
-  shippingAddressCity?: string;
-  shippingAddressState?: string;
-  shippingAddressCountry?: string;
-  shippingAddressPostCode?: string;
+export type CheckoutProfileDetails = {
+  email?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  zipCode?: string | null;
 };

@@ -27,16 +27,17 @@ export const API_ENDPOINTS = {
   },
   countries: {
     list: endpoint('Country'),
-    search: (term: string) => endpoint(`Country/${encodeURIComponent(term)}`),
     coverage: (countryName: string) =>
       endpoint(`Country/GetCoverageByCountryName/${encodeURIComponent(countryName)}`),
+  },
+  destinations: {
+    search: (term: string) => `${endpoint('destination-search')}?q=${encodeURIComponent(term)}`,
   },
   products: {
     byCountry: endpoint('Products/GetProductByCountryName'),
   },
   checkout: {
     createPaymentIntent: endpoint('Stripe/Mobile/Payment/Create'),
-    billingAddress: (email: string) => endpoint(`OrderHeader/orderheader/${encodeURIComponent(email)}`),
   },
   devices: {
     supported: endpoint('supported-devices'),
@@ -49,6 +50,7 @@ export const API_ENDPOINTS = {
   },
   users: {
     byEmail: (email: string) => endpoint(`User/GetUser/${encodeURIComponent(email)}`),
+    checkoutDetails: endpoint('User/CheckoutDetails'),
   },
   partner: {
     affiliate: endpoint('BecomeAPartner/affilatedPartner'),

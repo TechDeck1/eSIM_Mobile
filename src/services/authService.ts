@@ -32,6 +32,7 @@ function userFromValidation(response: BackendAuthResponse, fallbackEmail: string
     email,
     firstName: nameParts[0] ?? '',
     lastName: nameParts.slice(1).join(' '),
+    signInMethod: response.signInMethod,
   };
 }
 
