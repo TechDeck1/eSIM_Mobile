@@ -69,7 +69,7 @@ export default function LoginScreen() {
 
       <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.card}>
-          <Image source={require('@/assets/images/icon.png')} style={styles.logo} resizeMode="contain" />
+          <Image source={require('@/assets/images/esimifyme.png')} style={styles.logo} resizeMode="contain" />
 
           <Text style={styles.title}>Welcome</Text>
           <Text style={styles.subtitle}>Enter your details to Sign In</Text>
@@ -83,6 +83,8 @@ export default function LoginScreen() {
               placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               keyboardType="email-address"
+              multiline={false}
+              numberOfLines={1}
               value={email}
               onChangeText={(value) => {
                 setEmail(value);
@@ -97,6 +99,8 @@ export default function LoginScreen() {
               placeholder="Enter your password"
               placeholderTextColor={theme.textSecondary}
               secureTextEntry={!showPassword}
+              multiline={false}
+              numberOfLines={1}
               value={password}
               onChangeText={(value) => {
                 setPassword(value);
@@ -113,6 +117,10 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
           {!!validationErrors.password && <Text style={styles.fieldError}>{validationErrors.password}</Text>}
+
+          <TouchableOpacity style={styles.forgotPassword} onPress={() => router.push('/forgot-password')}>
+            <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+          </TouchableOpacity>
 
           <TouchableOpacity style={styles.button} onPress={onSubmit} disabled={loading}>
             <Text style={styles.buttonText}>Sign In</Text>
@@ -171,9 +179,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   fieldError: { width: '100%', marginTop: -12, color: '#DC2626', fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  forgotPassword: { alignSelf: 'flex-end', marginTop: -8 },
+  forgotPasswordText: { color: '#157a49', fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
   inputWrap: {
     position: 'relative',
     width: '100%',
+    height: 52,
     borderWidth: 1,
     borderColor: '#EAECE9',
     borderRadius: 12,
@@ -181,11 +192,15 @@ const styles = StyleSheet.create({
   },
   input: {
     width: '100%',
+    height: 50,
     borderWidth: 0,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingRight: 48,
-    paddingVertical: 14,
+    paddingVertical: 0,
+    textAlignVertical: 'center',
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 15,
     fontFamily: 'Lexend_500Medium',
     color: '#16201c',

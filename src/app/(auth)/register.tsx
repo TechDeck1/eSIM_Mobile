@@ -92,7 +92,7 @@ export default function RegisterScreen() {
       <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.card}>
-            <Image source={require('@/assets/images/icon.png')} style={styles.logo} resizeMode="contain" />
+            <Image source={require('@/assets/images/esimifyme.png')} style={styles.logo} resizeMode="contain" />
 
             <Text style={styles.title}>Welcome to eSIMIFY</Text>
             <Text style={styles.subtitle}>
@@ -109,6 +109,8 @@ export default function RegisterScreen() {
                 autoCapitalize="words"
                 autoComplete="name"
                 textContentType="name"
+                multiline={false}
+                numberOfLines={1}
                 onChangeText={(value) => { setFullName(value); setValidationError(''); setValidationField(null); }}
               />
             </View>
@@ -122,6 +124,8 @@ export default function RegisterScreen() {
                 keyboardType="email-address"
                 autoComplete="email"
                 textContentType="emailAddress"
+                multiline={false}
+                numberOfLines={1}
                 value={email}
                 onChangeText={(value) => { setEmail(value); setValidationError(''); setValidationField(null); }}
               />
@@ -136,6 +140,8 @@ export default function RegisterScreen() {
                 value={password}
                 autoComplete="new-password"
                 textContentType="newPassword"
+                multiline={false}
+                numberOfLines={1}
                 onChangeText={(value) => { setPassword(value); setValidationError(''); setValidationField(null); }}
                 onSubmitEditing={onSubmit}
                 returnKeyType="done"
@@ -213,6 +219,7 @@ const styles = StyleSheet.create({
   inputWrap: {
     position: 'relative',
     width: '100%',
+    height: 52,
     borderWidth: 1,
     borderColor: '#EAECE9',
     borderRadius: 12,
@@ -220,10 +227,14 @@ const styles = StyleSheet.create({
   },
   input: {
     width: '100%',
+    height: 50,
     borderWidth: 0,
     borderRadius: 12,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 0,
+    textAlignVertical: 'center',
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 15,
     fontFamily: 'Lexend_500Medium',
     color: '#16201c',

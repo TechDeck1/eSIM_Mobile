@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Footer } from '@/components/Footer';
 import { NavBar } from '@/components/NavBar';
+import { FaqAccordionItem } from '@/components/FaqAccordionItem';
 import { useCountryPlans } from '@/hooks/use-country-plans';
 import type { CountryCoverageItem, DestinationSearchResult } from '@/types/country';
 import { countryImageUrl, countrySlug } from '@/utils/country';
@@ -13,6 +14,7 @@ import { useStore } from '@/store';
 
 type CountryPlansScreenProps = {
   countryName: string;
+  productId?: string;
 };
 
 const COVERAGE_PREVIEW_COUNT = 12;
@@ -27,7 +29,7 @@ const theme = {
   error: '#b42318',
 };
 
-export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
+export function CountryPlansScreen({ countryName, productId }: CountryPlansScreenProps) {
   const router = useRouter();
   const { addToCart, openCart, cartReady, user, signIn } = useStore();
   const { country, products, coverage, loadingCountry, loadingPlans, error } = useCountryPlans(countryName);
@@ -46,6 +48,14 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
   useEffect(() => {
     setCoverageExpanded(false);
   }, [country?.countryName]);
+
+  useEffect(() => {
+    if (productId && products.some((product) => product.stripeProductId === productId)) {
+      setSelectedId(productId);
+    } else if (!productId) {
+      setSelectedId('');
+    }
+  }, [productId, products]);
   const selectedProduct = useMemo(
     () => products.find((item) => item.stripeProductId === selectedId) ?? products[0],
     [products, selectedId],
@@ -310,7 +320,7 @@ export function CountryPlansScreen({ countryName }: CountryPlansScreenProps) {
               </View>
               <View style={styles.loginModalCopy}>
                 <Text style={styles.loginModalTitle}>Sign in to add this plan</Text>
-                <Text style={styles.loginModalSubtitle}>Sign in to your eSIMify account and we&apos;ll add your selected plan to the basket.</Text>
+                <Text style={styles.loginModalSubtitle}>Sign in to your eSIMify.me account and we&apos;ll add your selected plan to the basket.</Text>
               </View>
               <TextInput
                 style={styles.loginInput}
@@ -412,24 +422,18 @@ function CountryFaq({ coverage }: { coverage: CountryCoverageItem[] }) {
 
   return (
     <View style={styles.faqSection}>
-      <Text style={styles.faqEyebrow}>FAQ</Text>
       <Text style={styles.sectionHeading}>Frequently Asked Questions</Text>
       <View style={styles.faqList}>
         {faqItems.map((item, index) => {
           const expanded = openFaq === index;
           return (
-            <View key={item.question} style={styles.faqItem}>
-              <Pressable
-                onPress={() => setOpenFaq(expanded ? -1 : index)}
-                style={styles.faqQuestion}
-                accessibilityRole="button"
-                accessibilityState={{ expanded }}
-              >
-                <Text style={styles.faqQuestionText}>{item.question}</Text>
-                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.text} />
-              </Pressable>
-              {expanded && <Text style={styles.faqAnswer}>{item.answer}</Text>}
-            </View>
+            <FaqAccordionItem
+              key={item.question}
+              question={item.question}
+              expanded={expanded}
+              onToggle={() => setOpenFaq(expanded ? -1 : index)}
+              answer={<Text style={styles.faqAnswer}>{item.answer}</Text>}
+            />
           );
         })}
       </View>
@@ -514,10 +518,6 @@ const styles = StyleSheet.create({
   howImageFrame: { width: '100%', aspectRatio: 612 / 920, maxHeight: 560, alignSelf: 'center', borderRadius: 10, overflow: 'hidden', backgroundColor: '#f7faff' },
   howImage: { width: '100%', height: '100%' },
   faqSection: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 8, gap: 12, backgroundColor: '#f7faff' },
-  faqEyebrow: { color: '#2f6bc8', fontSize: 14, textAlign: 'center', fontFamily: 'Lexend_600SemiBold' },
-  faqList: { gap: 10 },
-  faqItem: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 10, overflow: 'hidden' },
-  faqQuestion: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  faqQuestionText: { flex: 1, color: '#171717', fontSize: 14, lineHeight: 21, fontFamily: 'Lexend_600SemiBold' },
-  faqAnswer: { paddingHorizontal: 14, paddingBottom: 14, color: '#555555', fontSize: 13, lineHeight: 21, fontFamily: 'Lexend_500Medium' },
+  faqList: { gap: 12 },
+  faqAnswer: { color: '#667085', fontSize: 14, lineHeight: 22, fontFamily: 'Lexend_500Medium' },
 });

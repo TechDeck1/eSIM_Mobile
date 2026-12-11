@@ -66,7 +66,7 @@ export default function ChangePasswordScreen() {
           <View style={styles.headerSpacer} />
         </View>
         <View style={styles.content}>
-          <Text style={styles.description}>Choose a new password for your eSIMify account.</Text>
+          <Text style={styles.description}>Choose a new password for your eSIMify.me account.</Text>
           <TextInput
             style={styles.input}
             value={newPassword}

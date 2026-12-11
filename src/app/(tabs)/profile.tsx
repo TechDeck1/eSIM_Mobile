@@ -33,7 +33,7 @@ export default function ProfileScreen() {
     router.replace('/welcome');
   }
 
-  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || 'eSIMify User';
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || 'eSIMify.me User';
   const initials = fullName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   const memberSince = profile?.userCreatedDate ?? profile?.createdAt;
 

@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NavBar } from '@/components/NavBar';
 import { Footer } from '@/components/Footer';
+import { FaqAccordionItem } from '@/components/FaqAccordionItem';
 import { useEffect, useState } from 'react';
 import { searchDestinations } from '@/services/countryService';
 import type { DestinationSearchResult } from '@/types/country';
@@ -152,9 +153,6 @@ function HeroSection({
               autoCorrect={false}
               autoCapitalize="none"
             />
-            <TouchableOpacity style={hero.searchGo} onPress={() => onSearchSubmit(query)}>
-              <Ionicons name="arrow-forward" size={16} color={C.white} />
-            </TouchableOpacity>
           </View>
 
           {suggestions.length > 0 && (
@@ -311,14 +309,6 @@ const hero = StyleSheet.create({
     borderBottomColor: C.border,
   },
   suggestionText: { color: C.ink, fontSize: 14, fontFamily: 'Lexend_500Medium' },
-  searchGo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: C.green700,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   popularLabel: {
     fontSize: 12,
     fontFamily: 'Lexend_500Medium',
@@ -505,17 +495,7 @@ function FAQSection() {
       {FAQS.map((item, i) => {
         const open = openIndex === i;
         return (
-          <View key={i} style={faq.item}>
-            <TouchableOpacity
-              style={faq.questionRow}
-              onPress={() => setOpenIndex(open ? null : i)}
-              activeOpacity={0.7}
-            >
-              <Text style={faq.question}>{item.q}</Text>
-              <Text style={faq.chevron}>{open ? '−' : '+'}</Text>
-            </TouchableOpacity>
-            {open && <Text style={faq.answer}>{item.a}</Text>}
-          </View>
+          <FaqAccordionItem key={i} question={item.q} expanded={open} onToggle={() => setOpenIndex(open ? null : i)} answer={<Text style={faq.answer}>{item.a}</Text>} />
         );
       })}
     </View>
@@ -529,6 +509,7 @@ const faq = StyleSheet.create({
     paddingBottom: 24,
     backgroundColor: C.white,
     marginTop: 24,
+    gap: 12,
   },
   heading: {
     fontSize: 24,
@@ -537,27 +518,7 @@ const faq = StyleSheet.create({
     marginBottom: 24,
     textAlign: 'center',
   },
-  item: {
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    paddingVertical: 16,
-  },
-  questionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  question: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: 'Lexend_600SemiBold',
-    color: C.ink,
-    lineHeight: 22,
-  },
-  chevron: { fontSize: 22, color: C.green700, fontFamily: 'Lexend_500Medium' },
   answer: {
-    marginTop: 12,
     fontSize: 14,
     fontFamily: 'Lexend_500Medium',
     color: C.gray,
@@ -571,7 +532,7 @@ function CTABanner({ onPress }: { onPress: () => void }) {
       <View style={cta.copy}>
         <Text style={cta.h2}>Ready for your next adventure?</Text>
         <Text style={cta.sub}>
-          Stay connected,{'\n'}anywhere you travel with eSIMify.
+          Stay connected,{'\n'}anywhere you travel with eSIMify.me.
         </Text>
       </View>
       <TouchableOpacity style={cta.btn} onPress={onPress}>

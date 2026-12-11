@@ -46,7 +46,6 @@ export function CartDrawer() {
   const [countries, setCountries] = useState<Country[]>([]);
   const [loading, setLoading] = useState(false);
   const [formReady, setFormReady] = useState(false);
-  const [paymentComplete, setPaymentComplete] = useState(false);
   const [formError, setFormError] = useState('');
   const panelWidth = Dimensions.get('window').width;
 
@@ -140,10 +139,10 @@ export function CartDrawer() {
     try {
       const paymentIntent = await createMobilePaymentIntent(cartItem, address);
       const initialization = await initPaymentSheet({
-        merchantDisplayName: 'eSIMify',
+        merchantDisplayName: 'eSIMify.me',
         paymentIntentClientSecret: paymentIntent.clientSecret,
         allowsDelayedPaymentMethods: false,
-        returnURL: 'esim://stripe-redirect',
+        returnURL: `esim://payment-status?paymentIntentId=${encodeURIComponent(paymentIntent.paymentIntentId)}`,
         defaultBillingDetails: {
           name: [address.firstName, address.lastName].filter(Boolean).join(' ').trim(),
           email: address.email,
@@ -166,12 +165,14 @@ export function CartDrawer() {
 
       const result = await presentPaymentSheet();
       if (result.error) {
-        if (result.error.code !== 'Canceled') throw new Error(result.error.message);
+        if (result.error.code !== 'Canceled') {
+          animateClose(() => router.replace({ pathname: '/payment-status', params: { paymentIntentId: paymentIntent.paymentIntentId } } as never));
+        }
         return;
       }
 
-      setPaymentComplete(true);
       removeCartItem();
+      animateClose(() => router.replace({ pathname: '/payment-status', params: { paymentIntentId: paymentIntent.paymentIntentId } } as never));
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Unable to start checkout. Please try again.');
     } finally {
@@ -188,21 +189,7 @@ export function CartDrawer() {
           <Pressable style={styles.backdrop} onPress={handleClose} accessibilityLabel="Close basket" />
         </Animated.View>
         <Animated.View style={[styles.panel, { width: panelWidth, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16, transform: [{ translateX }] }]}>
-          {paymentComplete ? (
-            <View style={styles.paymentSuccess}>
-              <View style={styles.paymentSuccessIcon}><Ionicons name="checkmark" size={34} color="#fff" /></View>
-              <Text style={styles.paymentSuccessTitle}>Payment successful</Text>
-              <Text style={styles.paymentSuccessText}>Stripe confirmed your payment. Your eSIM will appear in My Plans when provisioning finishes.</Text>
-              <Pressable style={styles.continueButton} onPress={() => { handleClose(); router.replace('/(tabs)/my-plans' as never); }}>
-                <Text style={styles.continueText}>View My Plans</Text>
-                <Ionicons name="arrow-forward" size={18} color="#fff" />
-              </Pressable>
-              <Pressable style={styles.successHomeButton} onPress={() => { handleClose(); router.replace('/welcome'); }}>
-                <Text style={styles.successHomeText}>Back to Home</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
+          <>
               <View style={styles.header}>
                 <View style={styles.headerTitleWrap}>
                   <Ionicons name="basket-outline" size={25} color="#157a49" />
@@ -329,8 +316,7 @@ export function CartDrawer() {
                   </View>
                 </>
               )}
-            </>
-          )}
+          </>
         </Animated.View>
       </View>
       <AuthLoadingOverlay visible={loading} />

@@ -7,6 +7,9 @@ import {
   TextInput,
   Pressable,
   Keyboard,
+  LayoutAnimation,
+  Platform,
+  UIManager,
   Linking,
   useWindowDimensions,
 } from 'react-native';
@@ -15,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NavBar } from '@/components/NavBar';
 import { Footer } from '@/components/Footer';
+import { FaqAccordionItem } from '@/components/FaqAccordionItem';
 import { HtmlContent } from '@/components/HtmlContent';
 import { faqs } from '../../state/faqs';
 
@@ -25,6 +29,10 @@ const GREEN = '#208e63';
 const BORDER = 'rgba(128,128,128,0.25)';
 const BANNER_BG = 'rgba(32,142,99,0.12)';
 const BP_MD = 768;
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export default function FaqScreen() {
   const router = useRouter();
@@ -65,6 +73,7 @@ export default function FaqScreen() {
   const openAndScroll = (faqId: number) => {
     Keyboard.dismiss();
     setSearch('');
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpandedId(faqId);
     scrollToItem(faqId, 250);
   };
@@ -170,7 +179,6 @@ export default function FaqScreen() {
             sectionY.current = e.nativeEvent.layout.y;
           }}
         >
-          <Text style={styles.sectionLabel}>FAQ</Text>
           <Text style={[styles.sectionHeading, isWide && styles.sectionHeadingWide, { color: theme.text }]}>
             Frequently Asked Questions
           </Text>
@@ -184,41 +192,20 @@ export default function FaqScreen() {
             {allFaqs.map((item) => {
               const open = expandedId === item.id;
               return (
-                <View
+                <FaqAccordionItem
                   key={item.id}
-                  style={[styles.item, open && styles.itemOpen]}
-                  onLayout={(e) => {
-                    itemY.current[item.id] = e.nativeEvent.layout.y;
-                  }}
-                >
-                  <Pressable
-                    onPress={() => setExpandedId(open ? null : item.id)}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: open }}
-                    style={[styles.header, open && styles.headerOpen]}
-                  >
-                    <Text style={[styles.question, { color: open ? GREEN : theme.text }]}>{item.heading}</Text>
-                    <Ionicons
-                      name={open ? 'chevron-up' : 'chevron-down'}
-                      size={18}
-                      color={open ? GREEN : theme.textSecondary}
-                    />
-                  </Pressable>
-
-                  {open && (
-                    <View style={styles.body}>
-                      <HtmlContent
-                        html={item.description}
-                        color={theme.textSecondary}
-                        strongColor={theme.text}
-                        linkColor={GREEN}
-                        onLinkPress={(url) => {
-                          Linking.openURL(url).catch(() => {});
-                        }}
-                      />
-                    </View>
-                  )}
-                </View>
+                  question={item.heading}
+                  expanded={open}
+                  onToggle={() => setExpandedId(open ? null : item.id)}
+                  onLayout={(e) => { itemY.current[item.id] = e.nativeEvent.layout.y; }}
+                  answer={<HtmlContent
+                    html={item.description}
+                    color={theme.textSecondary}
+                    strongColor={theme.text}
+                    linkColor={GREEN}
+                    onLinkPress={(url) => { Linking.openURL(url).catch(() => {}); }}
+                  />}
+                />
               );
             })}
           </View>
@@ -274,10 +261,4 @@ const styles = StyleSheet.create({
   sectionHeadingWide: { fontSize: 30, lineHeight: 40 },
   faqBox: { marginTop: 28, gap: 12 },
 
-  item: { borderWidth: 1, borderColor: BORDER, borderRadius: 14, overflow: 'hidden' },
-  itemOpen: { borderColor: GREEN },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, paddingHorizontal: 16 },
-  headerOpen: { backgroundColor: BANNER_BG },
-  question: { flex: 1, fontSize: 15, lineHeight: 22, fontFamily: 'Lexend_600SemiBold' },
-  body: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16 },
 });

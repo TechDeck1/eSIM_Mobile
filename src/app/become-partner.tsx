@@ -92,7 +92,7 @@ export default function BecomePartnerScreen() {
             </View>
 
             <View style={styles.intro}>
-              <Text style={styles.eyebrow}>GROW WITH ESIMIFY</Text>
+              <Text style={styles.eyebrow}>GROW WITH ESIMIFY.ME</Text>
               <Text style={styles.title}>Become a Partner</Text>
               <Text style={styles.subtitle}>Tell us a little about yourself and how you would like to work with us.</Text>
             </View>

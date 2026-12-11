@@ -13,6 +13,12 @@ type PaymentIntentResponse = {
 };
 
 export type MobileCheckoutDetails = { flow: 'paymentSheet'; clientSecret: string; paymentIntentId: string };
+export type MobilePaymentStatus = { status: 'pending' | 'succeeded' | 'failed'; orderNumber?: string; planUid?: string; iccid?: string };
+
+export async function getMobilePaymentStatus(paymentIntentId: string): Promise<MobilePaymentStatus> {
+  const response = await get<MobilePaymentStatus>(API_ENDPOINTS.checkout.paymentStatus(paymentIntentId));
+  return response.data;
+}
 
 export async function getCheckoutProfileDetails(): Promise<CheckoutProfileDetails | null> {
   const response = await get<CheckoutProfileDetails | string>(API_ENDPOINTS.users.checkoutDetails);

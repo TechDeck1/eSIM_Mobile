@@ -148,3 +148,32 @@ export async function changePassword(
   }
   return backendMessage(response) ?? 'Password changed successfully.';
 }
+
+export async function requestPasswordResetOtp(email: string): Promise<number> {
+  await post(API_ENDPOINTS.auth.requestPasswordResetOtp, { email: email.trim().toLowerCase() }, null);
+  return Date.now();
+}
+
+export async function verifyPasswordResetOtp(email: string, otp: string): Promise<{ resetToken: string; expiresInSeconds: number }> {
+  const result = await post<{ resetToken?: string; expiresInSeconds?: number }>(
+    API_ENDPOINTS.auth.verifyPasswordResetOtp,
+    { email: email.trim().toLowerCase(), otp },
+    null,
+  );
+  if (!result.data?.resetToken) throw new Error('The verification code could not be confirmed. Request a new code.');
+  return { resetToken: result.data.resetToken, expiresInSeconds: result.data.expiresInSeconds ?? 300 };
+}
+
+export async function completePasswordReset(
+  email: string,
+  resetToken: string,
+  newPassword: string,
+  confirmPassword: string,
+): Promise<void> {
+  await post(API_ENDPOINTS.auth.completePasswordReset, {
+    email: email.trim().toLowerCase(),
+    resetToken,
+    newPassword,
+    confirmPassword,
+  }, null);
+}

@@ -17,6 +17,9 @@ async function handleResponse<T>(response: Response): Promise<ApiResponse<T>> {
   }
 
   if (!response.ok) {
+    if (typeof json === 'string') {
+      throw Object.assign(new Error(json), { statusCode: response.status });
+    }
     const payload = json as {
       message?: string;
       Message?: string;
@@ -24,10 +27,12 @@ async function handleResponse<T>(response: Response): Promise<ApiResponse<T>> {
       detail?: string;
       title?: string;
       errors?: Record<string, string | string[]>;
+      Errors?: string[] | string;
       error?: string;
     } | null;
-    const validationMessage = payload?.errors
-      ? Object.values(payload.errors)
+    const validationErrors = payload?.errors ?? payload?.Errors;
+    const validationMessage = validationErrors
+      ? (Array.isArray(validationErrors) ? validationErrors : Object.values(validationErrors))
           .flatMap((value) => Array.isArray(value) ? value : [value])
           .filter(Boolean)
           .join(' ')

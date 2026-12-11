@@ -17,8 +17,10 @@ const C = {
 const MENU_ITEMS = [
   { label: 'Home', path: '/welcome', icon: 'home-outline' },
   { label: 'Destinations', path: '/destinations', icon: 'globe-outline' },
-  { label: 'About us', path: '/about', icon: 'information-circle-outline' },
+  { label: 'Device Compatibility', path: '/supported-devices', icon: 'phone-portrait-outline' },
   { label: 'FAQs', path: '/faq', icon: 'help-circle-outline' },
+  { label: 'Customer Support', path: '/customer-support', icon: 'chatbubble-ellipses-outline' },
+  { label: 'About us', path: '/about', icon: 'information-circle-outline' },
   { label: 'Become a Partner', path: '/become-partner', icon: 'people-outline' },
   { label: 'Contact Us', path: '/support', icon: 'mail-outline' },
 ];
@@ -84,7 +86,12 @@ export function NavBar() {
     accountAnim.setValue(0);
     setAccountOpen(false);
     setAccountVisible(false);
-    if (pathname !== path) router.push(path as Href);
+    // Refresh the active route in place without adding a Back-history entry.
+    if (pathname === path) {
+      router.setParams({ __visit: String(Date.now()) });
+      return;
+    }
+    router.push(path as Href);
   };
 
   const logout = async () => {
@@ -103,10 +110,16 @@ export function NavBar() {
 
   const goTo = (path: string) => {
     resetMenu();
-    const alreadyAtHome = path === '/welcome' && (pathname === '/' || pathname === '/welcome');
-    if (alreadyAtHome || pathname === path) return;
     if (path === '/welcome') {
+      if (pathname === '/' || pathname === '/welcome') {
+        router.setParams({ __visit: String(Date.now()) });
+        return;
+      }
       router.replace('/welcome');
+      return;
+    }
+    if (pathname === path) {
+      router.setParams({ __visit: String(Date.now()) });
       return;
     }
     router.push(path as Href);
@@ -125,7 +138,7 @@ export function NavBar() {
           accessibilityRole="link"
           accessibilityLabel="Home"
         >
-          <Image source={require('@/assets/images/icon.png')} style={nav.logo} resizeMode="contain" />
+          <Image source={require('@/assets/images/esimifyme.png')} style={nav.logo} resizeMode="contain" />
         </Pressable>
 
         <View style={nav.right}>
@@ -149,7 +162,9 @@ export function NavBar() {
               accessibilityLabel={`Open account menu for ${user.firstName} ${user.lastName}`}
               accessibilityState={{ expanded: accountOpen }}
             >
-              <Text style={nav.avatarText}>{initials}</Text>
+              <View style={nav.avatarCircle}>
+                <Text style={nav.avatarText}>{initials}</Text>
+              </View>
             </Pressable>
           ) : (
             <Pressable
@@ -171,7 +186,7 @@ export function NavBar() {
             accessibilityLabel={open ? 'Close menu' : 'Open menu'}
             accessibilityState={{ expanded: open }}
           >
-            <Ionicons name={open ? 'close' : 'menu'} size={28} color={C.ink} />
+            <Ionicons name={open ? 'close' : 'menu'} size={22} color={C.ink} />
           </Pressable>
         </View>
       </View>
@@ -300,7 +315,7 @@ const nav = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  logo: { width: 90, height: 32 },
+  logo: { width: 126, height: 34 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   cartBadge: { position: 'absolute', top: 2, right: 1, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#208e63', alignItems: 'center', justifyContent: 'center' },
@@ -308,7 +323,8 @@ const nav = StyleSheet.create({
   pressed: { opacity: 0.6 },
   signinBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: C.primaryBtn },
   signinText: { fontSize: 12, fontFamily: 'Lexend_600SemiBold', color: C.white },
-  avatarButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
+  avatarButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  avatarCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
   avatarText: { color: C.white, fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
   // Clips the slide animation so the menu appears from under the navbar
   overlay: { flex: 1, overflow: 'hidden' },

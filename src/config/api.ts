@@ -24,6 +24,9 @@ export const API_ENDPOINTS = {
     googleSignIn: endpoint('auth/googleSignIn'),
     changePassword: endpoint('auth/change-password'),
     validateToken: endpoint('auth/validate-token'),
+    requestPasswordResetOtp: endpoint('auth/Mobile/Password/RequestOtp'),
+    verifyPasswordResetOtp: endpoint('auth/Mobile/Password/VerifyOtp'),
+    completePasswordReset: endpoint('auth/Mobile/Password/CompleteReset'),
   },
   countries: {
     list: endpoint('Country'),
@@ -38,6 +41,7 @@ export const API_ENDPOINTS = {
   },
   checkout: {
     createPaymentIntent: endpoint('Stripe/Mobile/Payment/Create'),
+    paymentStatus: (paymentIntentId: string) => endpoint(`Stripe/Mobile/Payment/${encodeURIComponent(paymentIntentId)}/Status`),
   },
   devices: {
     supported: endpoint('supported-devices'),
