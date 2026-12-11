@@ -19,10 +19,9 @@ import { AddressCollectionMode, CollectionMode, useStripe } from '@stripe/stripe
 import { useStore } from '@/store';
 import { getSupportedDeviceNames } from '@/services/deviceService';
 import { getCountries } from '@/services/countryService';
-import { createMobilePaymentIntent, getCheckoutProfileDetails } from '@/services/checkoutService';
+import { clearGuestCheckoutAttempt, createGuestMobilePaymentIntent, createMobilePaymentIntent, getCheckoutProfileDetails, validateGuestCheckoutEmail } from '@/services/checkoutService';
 import { getProfile } from '@/services/profileService';
 import { AuthLoadingOverlay } from '@/components/AuthLoadingOverlay';
-import { loginHref } from '@/utils/auth-navigation';
 import type { BillingAddress } from '@/types/checkout';
 import type { Country } from '@/types/country';
 
@@ -47,15 +46,20 @@ export function CartDrawer() {
   const [loading, setLoading] = useState(false);
   const [formReady, setFormReady] = useState(false);
   const [formError, setFormError] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
   const panelWidth = Dimensions.get('window').width;
 
   useEffect(() => {
-    if (cartOpen && !user) closeCart();
-  }, [cartOpen, user, closeCart]);
-
-  useEffect(() => {
-    if (!user?.email) return;
     let active = true;
+    setFormReady(false);
+    if (!user?.email) {
+      setAddress(EMPTY_ADDRESS);
+      setFormReady(true);
+      void getCountries().then((availableCountries) => {
+        if (active) setCountries(availableCountries);
+      }).catch(() => undefined);
+      return () => { active = false; };
+    }
     Promise.all([
       getCountries().catch(() => []),
       getCheckoutProfileDetails().catch(() => null),
@@ -129,23 +133,36 @@ export function CartDrawer() {
   const backdropOpacity = slide.interpolate({ inputRange: [0, 1], outputRange: [0, 0.38] });
 
   const continueToPayment = async () => {
-    if (!user || !cartItem) {
-      if (!user) router.push(loginHref('/'));
-      return;
-    }
+    if (!cartItem) return;
     setFormError('');
     if (!formReady) return;
     setLoading(true);
     try {
-      const paymentIntent = await createMobilePaymentIntent(cartItem, address);
+      if (!user) {
+        const normalizedEmail = guestEmail.trim().toLowerCase();
+        if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(normalizedEmail)) {
+          throw new Error('Enter a valid email address to continue.');
+        }
+        const validation = await validateGuestCheckoutEmail(normalizedEmail);
+        if (!validation.valid) throw new Error(validation.message || 'Please use a non-temporary email address.');
+      }
+      const paymentIntent = user
+        ? await createMobilePaymentIntent(cartItem, address)
+        : await createGuestMobilePaymentIntent(cartItem, guestEmail);
+      const guestStatusParams: Record<string, string> = !user ? {
+        guestEmail: guestEmail.trim().toLowerCase(),
+        paymentIntentClientSecret: paymentIntent.clientSecret,
+      } : {};
+      const statusRouteParams: Record<string, string> = { paymentIntentId: paymentIntent.paymentIntentId, ...guestStatusParams };
+      const returnQuery = new URLSearchParams(statusRouteParams).toString();
       const initialization = await initPaymentSheet({
         merchantDisplayName: 'eSIMify.me',
         paymentIntentClientSecret: paymentIntent.clientSecret,
         allowsDelayedPaymentMethods: false,
-        returnURL: `esim://payment-status?paymentIntentId=${encodeURIComponent(paymentIntent.paymentIntentId)}`,
+        returnURL: `esim://payment-status?${returnQuery}`,
         defaultBillingDetails: {
           name: [address.firstName, address.lastName].filter(Boolean).join(' ').trim(),
-          email: address.email,
+          email: address.email || guestEmail.trim().toLowerCase(),
           address: {
             city: address.city,
             country: countries.find((country) => country.countryName === address.country)?.countryCode,
@@ -166,13 +183,20 @@ export function CartDrawer() {
       const result = await presentPaymentSheet();
       if (result.error) {
         if (result.error.code !== 'Canceled') {
-          animateClose(() => router.replace({ pathname: '/payment-status', params: { paymentIntentId: paymentIntent.paymentIntentId } } as never));
+          animateClose(() => router.replace({
+            pathname: '/payment-status',
+            params: statusRouteParams,
+          } as never));
         }
         return;
       }
 
+      if (!user) void clearGuestCheckoutAttempt();
       removeCartItem();
-      animateClose(() => router.replace({ pathname: '/payment-status', params: { paymentIntentId: paymentIntent.paymentIntentId } } as never));
+      animateClose(() => router.replace({
+        pathname: '/payment-status',
+        params: statusRouteParams,
+      } as never));
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Unable to start checkout. Please try again.');
     } finally {
@@ -212,6 +236,26 @@ export function CartDrawer() {
               ) : (
                 <>
                   <ScrollView style={styles.items} contentContainerStyle={styles.itemsContent}>
+                    {!user && (
+                      <View style={styles.guestEmailCard}>
+                        <Text style={styles.guestEmailTitle}>Checkout as a guest</Text>
+                        <Text style={styles.guestEmailHint}>Enter your email to receive your eSIM and order confirmation. No account is required.</Text>
+                        <TextInput
+                          value={guestEmail}
+                          onChangeText={(value) => { setGuestEmail(value); setFormError(''); }}
+                          placeholder="you@example.com"
+                          placeholderTextColor="#98A2B3"
+                          style={styles.guestEmailInput}
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="email"
+                          textContentType="emailAddress"
+                          editable={!loading}
+                          accessibilityLabel="Email address for guest checkout"
+                        />
+                      </View>
+                    )}
                     <View style={styles.itemCard}>
                       <View style={styles.itemIcon}><Ionicons name="globe-outline" size={23} color="#157a49" /></View>
                       <View style={styles.itemDetails}>
@@ -304,7 +348,10 @@ export function CartDrawer() {
                       )}
                       <Pressable
                         style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                        onPress={removeCartItem}
+                        onPress={() => {
+                          removeCartItem();
+                          void clearGuestCheckoutAttempt();
+                        }}
                         disabled={loading}
                         accessibilityRole="button"
                         accessibilityLabel="Delete item"
@@ -375,6 +422,10 @@ const styles = StyleSheet.create({
   deleteButton: { minHeight: 46, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 16, borderRadius: 12, backgroundColor: '#FEF3F2' },
   deleteText: { color: '#B42318', fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
   formLoading: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  guestEmailCard: { gap: 8, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: '#d7eadf', borderRadius: 13, backgroundColor: '#f6fbf8' },
+  guestEmailTitle: { color: '#16201c', fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
+  guestEmailHint: { color: '#667085', fontSize: 12, lineHeight: 18, fontFamily: 'Lexend_500Medium' },
+  guestEmailInput: { height: 46, paddingHorizontal: 13, borderWidth: 1, borderColor: '#d0d5dd', borderRadius: 9, backgroundColor: '#fff', color: '#16201c', fontSize: 14, fontFamily: 'Lexend_500Medium' },
   readonlyCard: { padding: 18, borderRadius: 14, borderWidth: 1, borderColor: '#eaece9', backgroundColor: '#fff', gap: 17 },
   sectionTitle: { color: '#16201c', fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
   readonlyGrid: { gap: 10 },

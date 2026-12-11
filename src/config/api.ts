@@ -27,6 +27,9 @@ export const API_ENDPOINTS = {
     requestPasswordResetOtp: endpoint('auth/Mobile/Password/RequestOtp'),
     verifyPasswordResetOtp: endpoint('auth/Mobile/Password/VerifyOtp'),
     completePasswordReset: endpoint('auth/Mobile/Password/CompleteReset'),
+    requestGuestOrderRegistrationOtp: endpoint('auth/Mobile/GuestOrder/Registration/RequestOtp'),
+    verifyGuestOrderRegistrationOtp: endpoint('auth/Mobile/GuestOrder/Registration/VerifyOtp'),
+    completeGuestOrderRegistration: endpoint('auth/Mobile/GuestOrder/Registration/Complete'),
   },
   countries: {
     list: endpoint('Country'),
@@ -41,6 +44,10 @@ export const API_ENDPOINTS = {
   },
   checkout: {
     createPaymentIntent: endpoint('Stripe/Mobile/Payment/Create'),
+    validateGuestEmail: endpoint('Stripe/Guest/ValidateEmail'),
+    createGuestCheckout: endpoint('Stripe/Guest/Checkout'),
+    createGuestMobilePaymentIntent: endpoint('Stripe/Mobile/Guest/Payment/Create'),
+    guestPaymentStatus: endpoint('Stripe/Mobile/Guest/Payment/Status'),
     paymentStatus: (paymentIntentId: string) => endpoint(`Stripe/Mobile/Payment/${encodeURIComponent(paymentIntentId)}/Status`),
   },
   devices: {

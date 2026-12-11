@@ -3,10 +3,14 @@ import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View 
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getMobilePaymentStatus, type MobilePaymentStatus } from '@/services/checkoutService';
+import { getGuestMobilePaymentStatus, getMobilePaymentStatus, type MobilePaymentStatus } from '@/services/checkoutService';
 
 export default function PaymentStatusScreen() {
-  const { paymentIntentId } = useLocalSearchParams<{ paymentIntentId?: string }>();
+  const { paymentIntentId, guestEmail, paymentIntentClientSecret } = useLocalSearchParams<{
+    paymentIntentId?: string;
+    guestEmail?: string;
+    paymentIntentClientSecret?: string;
+  }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState<MobilePaymentStatus['status']>('pending');
@@ -21,7 +25,9 @@ export default function PaymentStatusScreen() {
 
     const poll = async () => {
       try {
-        const result = await getMobilePaymentStatus(paymentIntentId);
+        const result = guestEmail && paymentIntentClientSecret
+          ? await getGuestMobilePaymentStatus(paymentIntentId, guestEmail, paymentIntentClientSecret)
+          : await getMobilePaymentStatus(paymentIntentId);
         if (!active) return;
         setStatus(result.status);
         setCheckFailed(false);
@@ -40,7 +46,7 @@ export default function PaymentStatusScreen() {
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [paymentIntentId]);
+  }, [paymentIntentId, guestEmail, paymentIntentClientSecret]);
 
   useEffect(() => {
     if (status !== 'succeeded') return;
@@ -52,6 +58,7 @@ export default function PaymentStatusScreen() {
 
   const isPending = status === 'pending';
   const isSuccess = status === 'succeeded';
+  const isGuest = Boolean(guestEmail && paymentIntentClientSecret);
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
@@ -63,20 +70,20 @@ export default function PaymentStatusScreen() {
         <Text style={styles.description}>
           {isPending
             ? checkFailed ? 'We are reconnecting to confirm your order. This screen will update automatically.' : 'We are confirming your payment and preparing your eSIM. Please keep this screen open.'
-            : isSuccess ? 'Your plan has been purchased successfully. Your eSIM is ready in My Plans.' : 'We could not complete this payment. You can return to the dashboard and try again.'}
+            : isSuccess ? (isGuest ? 'Your eSIM purchase is confirmed. Your eSIM details and order confirmation will be sent to your email.' : 'Your plan has been purchased successfully. Your eSIM is ready in My Plans.') : 'We could not complete this payment. You can return to the dashboard and try again.'}
         </Text>
         {isPending ? (
           <ActivityIndicator style={styles.spinner} size="small" color="#C58B12" />
         ) : (
           <View style={styles.actions}>
-            {isSuccess && (
+            {isSuccess && !isGuest && (
               <Pressable style={styles.primaryButton} onPress={() => router.replace('/(tabs)/my-plans' as never)}>
                 <Text style={styles.primaryText}>View My Plans</Text>
                 <Ionicons name="arrow-forward" size={18} color="#fff" />
               </Pressable>
             )}
-            <Pressable style={isSuccess ? styles.secondaryButton : styles.primaryButton} onPress={() => router.replace('/(tabs)/home' as never)}>
-              <Text style={isSuccess ? styles.secondaryText : styles.primaryText}>Back to Dashboard</Text>
+            <Pressable style={isSuccess && !isGuest ? styles.secondaryButton : styles.primaryButton} onPress={() => router.replace(isGuest ? '/welcome' : '/(tabs)/home' as never)}>
+              <Text style={isSuccess && !isGuest ? styles.secondaryText : styles.primaryText}>{isGuest ? 'Back to eSIMify.me' : 'Back to Dashboard'}</Text>
             </Pressable>
           </View>
         )}

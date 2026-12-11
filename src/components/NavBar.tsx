@@ -142,8 +142,7 @@ export function NavBar() {
         </Pressable>
 
         <View style={nav.right}>
-          {user && (
-            <Pressable
+          <Pressable
               onPress={openCart}
               style={({ pressed }) => [nav.iconBtn, pressed && nav.pressed]}
               accessibilityRole="button"
@@ -151,8 +150,7 @@ export function NavBar() {
             >
               <Ionicons name="cart-outline" size={22} color={C.ink} />
               {!!cartItem && <View style={nav.cartBadge}><Text style={nav.cartBadgeText}>1</Text></View>}
-            </Pressable>
-          )}
+          </Pressable>
 
           {user ? (
             <Pressable

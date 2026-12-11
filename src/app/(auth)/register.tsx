@@ -20,6 +20,7 @@ import { SocialSignInOptions } from '@/components/SocialSignInOptions';
 import { AuthLoadingOverlay } from '@/components/AuthLoadingOverlay';
 import { useAuthBackToWelcome } from '@/hooks/use-auth-back-to-welcome';
 import { safeAuthReturnPath } from '@/utils/auth-navigation';
+import { requestGuestOrderRegistrationOtp, saveGuestOrderRegistrationDraft } from '@/services/authService';
 
 export default function RegisterScreen() {
   useAuthBackToWelcome();
@@ -36,6 +37,7 @@ export default function RegisterScreen() {
   const [validationError, setValidationError] = useState('');
   const [validationField, setValidationField] = useState<'fullName' | 'email' | 'password' | null>(null);
   const [loadingMessage, setLoadingMessage] = useState('Creating your account...');
+  const [checkingGuestPurchase, setCheckingGuestPurchase] = useState(false);
 
   async function onSubmit() {
     const validName = /^\s*\p{L}+(?:[\s'-]\p{L}+)*\s*$/u;
@@ -64,6 +66,21 @@ export default function RegisterScreen() {
     setValidationError('');
     setLoadingMessage('Creating your account...');
     const nameParts = fullName.trim().split(/\s+/);
+    setCheckingGuestPurchase(true);
+    try {
+      const verification = await requestGuestOrderRegistrationOtp(email);
+      if (verification.requiresVerification) {
+        await saveGuestOrderRegistrationDraft({ firstName: nameParts[0], lastName: nameParts.slice(1).join(' '), email: email.trim(), password });
+        router.push({ pathname: '/verify-guest-order-email', params: { email: email.trim(), requestedAt: String(verification.requestedAt), returnTo: returnPath as string } });
+        return;
+      }
+    } catch (requestError) {
+      setValidationField('email');
+      setValidationError(requestError instanceof Error ? requestError.message : 'Unable to check purchases for this email.');
+      return;
+    } finally {
+      setCheckingGuestPurchase(false);
+    }
     const user = await handleRegister({
       firstName: nameParts[0],
       lastName: nameParts.slice(1).join(' '),
@@ -157,13 +174,13 @@ export default function RegisterScreen() {
             </View>
             {validationField === 'password' && !!validationError && <Text style={styles.fieldError}>{validationError}</Text>}
 
-            <TouchableOpacity style={styles.button} onPress={onSubmit} disabled={loading}>
+            <TouchableOpacity style={styles.button} onPress={onSubmit} disabled={loading || checkingGuestPurchase}>
               <Text style={styles.buttonText}>Sign up</Text>
             </TouchableOpacity>
 
             <SocialSignInOptions
               onGooglePress={() => void onGoogleSignIn()}
-              disabled={loading}
+              disabled={loading || checkingGuestPurchase}
               heading="Sign up with"
             />
 
@@ -176,7 +193,7 @@ export default function RegisterScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      <AuthLoadingOverlay visible={loading} />
+      <AuthLoadingOverlay visible={loading || checkingGuestPurchase} />
     </ImageBackground>
   );
 }

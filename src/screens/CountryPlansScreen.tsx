@@ -106,11 +106,6 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
 
   const handleAddToCart = () => {
     if (!selectedProduct || !cartReady) return;
-    if (!user) {
-      setLoginError('');
-      setLoginVisible(true);
-      return;
-    }
     addSelectedProduct();
   };
 

@@ -7,7 +7,7 @@ import {
   setAuthSession,
   subscribeToSessionExpiration,
 } from '@/api/auth-session';
-import { googleLogin, login, register, restoreUser } from '@/services/authService';
+import { completeGuestOrderRegistration, googleLogin, login, register, restoreUser } from '@/services/authService';
 import { clearGoogleAuth } from '@/services/google-auth';
 import type { User } from '@/types/auth';
 import type { CountryProduct } from '@/types/country';
@@ -22,6 +22,7 @@ type StoreState = {
   signIn: (payload: { email: string; password: string }) => Promise<User>;
   signInWithGoogle: () => Promise<User | null>;
   signUp: (payload: { email: string; password: string; firstName: string; lastName?: string; phoneNumber?: string }) => Promise<User>;
+  completeGuestOrderSignUp: (registrationToken: string) => Promise<User>;
   signOut: () => Promise<void>;
   cartItem: CartItem | null;
   cartReady: boolean;
@@ -43,14 +44,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([SecureStore.getItemAsync(CART_STORAGE_KEY), getAuthToken()])
-      .then(async ([saved, token]) => {
+    SecureStore.getItemAsync(CART_STORAGE_KEY)
+      .then((saved) => {
         if (!active) return;
-        if (!token) {
-          setCartItem(null);
-          await SecureStore.deleteItemAsync(CART_STORAGE_KEY);
-          return;
-        }
         if (!saved) return;
         const item = JSON.parse(saved) as CartItem;
         if (item && typeof item.id === 'string' && Number.isFinite(item.price)) setCartItem({ ...item, quantity: 1 });
@@ -130,6 +126,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return session.user;
   }
 
+  async function completeGuestOrderSignUp(registrationToken: string): Promise<User> {
+    const session = await completeGuestOrderRegistration(registrationToken);
+    await setAuthSession(session.token, session.user);
+    setUser(session.user);
+    return session.user;
+  }
+
   async function signInWithGoogle(): Promise<User | null> {
     const session = await googleLogin();
     if (!session) return null;
@@ -146,7 +149,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   function addToCart(product: CountryProduct, countryName: string): void {
-    if (!user) return;
     setCartItem({
       id: product.stripeProductId,
       productPlanTypeUid: product.productPlanTypeUid ?? String(product.ProductPlanTypeUid ?? ''),
@@ -169,13 +171,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         signIn,
         signInWithGoogle,
         signUp,
+        completeGuestOrderSignUp,
         signOut,
         cartItem,
         cartReady,
         cartOpen,
         addToCart,
         removeCartItem: () => setCartItem(null),
-        openCart: () => { if (user) setCartOpen(true); },
+        openCart: () => setCartOpen(true),
         closeCart: () => setCartOpen(false),
       }}
     >

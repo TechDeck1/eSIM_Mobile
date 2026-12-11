@@ -1,7 +1,67 @@
 import { get, post } from '@/api/request';
 import { API_ENDPOINTS } from '@/config/api';
+import * as SecureStore from 'expo-secure-store';
 import { clearGoogleAuth, getFirebaseGoogleToken } from './google-auth';
 import type { BackendAuthResponse, LoginPayload, RegisterPayload, User } from '@/types/auth';
+
+const GUEST_REGISTRATION_DRAFT_KEY = 'esim.mobile.guest-registration-draft';
+
+export async function requestGuestOrderRegistrationOtp(email: string): Promise<{ requiresVerification: boolean; requestedAt: number }> {
+  const response = await post<{ requiresVerification?: boolean }>(
+    API_ENDPOINTS.auth.requestGuestOrderRegistrationOtp,
+    { email: email.trim().toLowerCase() },
+    null,
+  );
+  return { requiresVerification: response.data?.requiresVerification === true, requestedAt: Date.now() };
+}
+
+export async function verifyGuestOrderRegistrationOtp(email: string, otp: string): Promise<{ registrationToken: string; expiresInSeconds: number }> {
+  const response = await post<{ registrationToken?: string; expiresInSeconds?: number }>(
+    API_ENDPOINTS.auth.verifyGuestOrderRegistrationOtp,
+    { email: email.trim().toLowerCase(), otp },
+    null,
+  );
+  if (!response.data?.registrationToken) throw new Error('The verification code could not be confirmed. Request a new code.');
+  return { registrationToken: response.data.registrationToken, expiresInSeconds: response.data.expiresInSeconds ?? 300 };
+}
+
+export async function saveGuestOrderRegistrationDraft(payload: RegisterPayload): Promise<void> {
+  await SecureStore.setItemAsync(GUEST_REGISTRATION_DRAFT_KEY, JSON.stringify(payload));
+}
+
+export async function clearGuestOrderRegistrationDraft(): Promise<void> {
+  await SecureStore.deleteItemAsync(GUEST_REGISTRATION_DRAFT_KEY);
+}
+
+export async function completeGuestOrderRegistration(registrationToken: string): Promise<{ token: string; user: User }> {
+  const serializedDraft = await SecureStore.getItemAsync(GUEST_REGISTRATION_DRAFT_KEY);
+  if (!serializedDraft) throw new Error('Your registration details expired. Please start signup again.');
+  const payload = JSON.parse(serializedDraft) as RegisterPayload;
+  const email = payload.email.trim().toLowerCase();
+  const response = await post<BackendAuthResponse>(API_ENDPOINTS.auth.completeGuestOrderRegistration, {
+    firstName: payload.firstName.trim(),
+    lastName: payload.lastName?.trim() ?? '',
+    email,
+    password: payload.password,
+    role: 'User',
+    registrationToken,
+  }, null);
+  const authResponse = response.data;
+  if (!response.success || !isSuccessful(authResponse)) {
+    throw new Error(backendMessage(authResponse) ?? 'Unable to create your account.');
+  }
+  if (!authResponse.token) throw new Error('The registration response did not include an access token.');
+  const validatedUser = await validateToken(authResponse.token, email);
+  await clearGuestOrderRegistrationDraft();
+  return {
+    token: authResponse.token,
+    user: {
+      ...validatedUser,
+      firstName: validatedUser.firstName || payload.firstName.trim(),
+      lastName: validatedUser.lastName || payload.lastName?.trim() || '',
+    },
+  };
+}
 
 function backendMessage(response: BackendAuthResponse): string | null {
   if (response.message ?? response.Message ?? response.errorMessage) {
