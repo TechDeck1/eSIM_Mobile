@@ -3,7 +3,7 @@ import { useStore } from '@/store';
 import type { LoginPayload, RegisterPayload, User } from '@/types/auth';
 
 export function useAuth() {
-  const { signIn, signInWithGoogle, signUp } = useStore();
+  const { signIn, signInWithGoogle, signInWithFacebook, signUp } = useStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,5 +51,19 @@ export function useAuth() {
     }
   }
 
-  return { loading, error, handleLogin, handleRegister, handleGoogleLogin };
+  async function handleFacebookLogin(): Promise<User | null> {
+    setLoading(true);
+    setError(null);
+    try {
+      return await signInWithFacebook();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Facebook sign-in failed. Please try again.';
+      setError(msg);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return { loading, error, handleLogin, handleRegister, handleGoogleLogin, handleFacebookLogin };
 }

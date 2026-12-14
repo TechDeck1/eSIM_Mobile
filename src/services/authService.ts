@@ -2,6 +2,7 @@ import { get, post } from '@/api/request';
 import { API_ENDPOINTS } from '@/config/api';
 import * as SecureStore from 'expo-secure-store';
 import { clearGoogleAuth, getFirebaseGoogleToken } from './google-auth';
+import { clearFacebookAuth, getFirebaseFacebookToken } from './facebook-auth';
 import type { BackendAuthResponse, LoginPayload, RegisterPayload, User } from '@/types/auth';
 
 const GUEST_REGISTRATION_DRAFT_KEY = 'esim.mobile.guest-registration-draft';
@@ -190,6 +191,33 @@ export async function googleLogin(): Promise<{ token: string; user: User } | nul
     return { token: authResponse.token, user };
   } catch (error) {
     await clearGoogleAuth();
+    throw error;
+  }
+}
+
+export async function facebookLogin(): Promise<{ token: string; user: User } | null> {
+  const firebaseToken = await getFirebaseFacebookToken();
+  if (!firebaseToken) return null;
+
+  try {
+    const result = await post<BackendAuthResponse>(
+      API_ENDPOINTS.auth.facebookSignIn,
+      { token: firebaseToken },
+      null,
+    );
+    const authResponse = result.data;
+
+    if (!result.success || !isSuccessful(authResponse)) {
+      throw new Error(backendMessage(authResponse) ?? 'Unable to sign in with Facebook.');
+    }
+    if (!authResponse.token) {
+      throw new Error('The Facebook sign-in response did not include an access token.');
+    }
+
+    const user = await validateToken(authResponse.token, authResponse.email ?? '');
+    return { token: authResponse.token, user };
+  } catch (error) {
+    await clearFacebookAuth();
     throw error;
   }
 }

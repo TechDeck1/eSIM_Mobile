@@ -146,7 +146,17 @@ export default function MyPlansScreen() {
       setOrders(hydrated);
       setError('');
     } catch (loadError: unknown) {
-      setError(loadError instanceof Error ? loadError.message : 'Could not load your plans.');
+      const statusCode = typeof loadError === 'object' && loadError !== null
+        ? Number((loadError as { statusCode?: unknown; status?: unknown }).statusCode ?? (loadError as { status?: unknown }).status)
+        : NaN;
+      const message = loadError instanceof Error ? loadError.message : String(loadError ?? '');
+      const meansNoOrders = /\bdata\s+not\s+found\b|\bno\s+(?:purchase|plan|order)s?\b/i.test(message);
+      if (statusCode === 404 || meansNoOrders) {
+        setOrders([]);
+        setError('');
+      } else {
+        setError(message || 'Could not load your plans.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -187,10 +197,10 @@ export default function MyPlansScreen() {
         {!loading && !error && orders.length === 0 && (
           <View style={styles.emptyState}>
             <Ionicons name="albums-outline" size={42} color={theme.primary} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>No Plans Found</Text>
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>You do not have any eSIM plans yet. Shop now to stay connected on your next trip.</Text>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No purchases yet</Text>
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>You have not purchased an eSIM plan yet. Explore destinations and find a plan for your next trip.</Text>
             <Pressable style={[styles.shopButton, { backgroundColor: theme.primary }]} onPress={() => router.push('/destinations')}>
-              <Text style={styles.shopText}>Shop Plans</Text>
+              <Text style={styles.shopText}>Shop Now</Text>
             </Pressable>
           </View>
         )}

@@ -26,7 +26,7 @@ export default function RegisterScreen() {
   const router = useRouter();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
   const returnPath = safeAuthReturnPath(returnTo);
-  const { handleRegister, handleGoogleLogin, loading, error } = useAuth();
+  const { handleRegister, handleGoogleLogin, handleFacebookLogin, loading, error } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -93,6 +93,12 @@ export default function RegisterScreen() {
   async function onGoogleSignIn() {
     setLoadingMessage('Signing in with Google...');
     const user = await handleGoogleLogin();
+    if (user) router.replace(returnPath);
+  }
+
+  async function onFacebookSignIn() {
+    setLoadingMessage('Signing up with Facebook...');
+    const user = await handleFacebookLogin();
     if (user) router.replace(returnPath);
   }
 
@@ -176,6 +182,7 @@ export default function RegisterScreen() {
 
             <SocialSignInOptions
               onGooglePress={() => void onGoogleSignIn()}
+              onFacebookPress={() => void onFacebookSignIn()}
               disabled={loading || checkingGuestPurchase}
               heading="Sign up with"
             />

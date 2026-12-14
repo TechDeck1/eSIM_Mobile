@@ -14,6 +14,8 @@ export const API_BASE_URL = `${BACKEND_URL}/api`;
 /** Kept as an alias for existing imports. */
 export const API_URL = API_BASE_URL;
 export const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?? '';
+export const WEBSITE_URL = process.env.EXPO_PUBLIC_WEBSITE_URL ?? '';
+export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? 'support@esim.com';
 
 const endpoint = (path: string) => `${API_BASE_URL}/${path.replace(/^\/+/, '')}`;
 
@@ -22,6 +24,7 @@ export const API_ENDPOINTS = {
     login: endpoint('auth/login'),
     register: endpoint('auth/registeruser'),
     googleSignIn: endpoint('auth/googleSignIn'),
+    facebookSignIn: endpoint('auth/facebookSignIn'),
     changePassword: endpoint('auth/change-password'),
     validateToken: endpoint('auth/validate-token'),
     requestPasswordResetOtp: endpoint('auth/Mobile/Password/RequestOtp'),
@@ -76,5 +79,3 @@ export const API_ENDPOINTS = {
   },
 } as const;
 
-export const WEBSITE_URL = process.env.EXPO_PUBLIC_WEBSITE_URL ?? '';
-export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? 'support@esim.com';

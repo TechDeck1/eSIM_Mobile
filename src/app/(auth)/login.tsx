@@ -26,7 +26,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
   const returnPath = safeAuthReturnPath(returnTo);
-  const { handleLogin, handleGoogleLogin, loading, error } = useAuth();
+  const { handleLogin, handleGoogleLogin, handleFacebookLogin, loading, error } = useAuth();
 
   const [email, setEmail] = useState('');
   const [rememberEmail, setRememberEmail] = useState(false);
@@ -88,6 +88,12 @@ export default function LoginScreen() {
   async function onGoogleSignIn() {
     setLoadingMessage('Signing in with Google...');
     const user = await handleGoogleLogin();
+    if (user) router.replace(returnPath);
+  }
+
+  async function onFacebookSignIn() {
+    setLoadingMessage('Signing in with Facebook...');
+    const user = await handleFacebookLogin();
     if (user) router.replace(returnPath);
   }
 
@@ -173,7 +179,7 @@ export default function LoginScreen() {
             <Text style={styles.buttonText}>Sign In</Text>
           </TouchableOpacity>
 
-          <SocialSignInOptions onGooglePress={() => void onGoogleSignIn()} disabled={loading} />
+          <SocialSignInOptions onGooglePress={() => void onGoogleSignIn()} onFacebookPress={() => void onFacebookSignIn()} disabled={loading} />
 
           <TouchableOpacity onPress={() => router.replace({ pathname: '/(auth)/register', params: { returnTo: returnPath as string } })}>
             <Text style={styles.noAccount}>

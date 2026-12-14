@@ -322,45 +322,78 @@ export function NavBar() {
               },
             ]}
           >
-            <View style={nav.accountHeader}>
-              <View style={nav.accountAvatar}>
-                <Text style={nav.accountAvatarText}>{initials}</Text>
+            <ScrollView contentContainerStyle={nav.accountContent} showsVerticalScrollIndicator={false}>
+              <View style={nav.accountHero}>
+                <View style={nav.accountHeroTop}>
+                  <Text style={nav.accountEyebrow}>YOUR ACCOUNT</Text>
+                  <Pressable onPress={closeAccountMenu} hitSlop={10} style={nav.accountClose} accessibilityLabel="Close account menu">
+                    <Ionicons name="close" size={20} color={C.white} />
+                  </Pressable>
+                </View>
+                <View style={nav.accountHeroIdentity}>
+                  <View style={nav.accountAvatar}>
+                    <Text style={nav.accountAvatarText}>{initials}</Text>
+                  </View>
+                  <View style={nav.accountIdentity}>
+                    <Text style={nav.accountName} numberOfLines={1}>{`${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'My Account'}</Text>
+                    <Text style={nav.accountEmail} numberOfLines={1}>{user?.email}</Text>
+                  </View>
+                </View>
               </View>
-              <View style={nav.accountIdentity}>
-                <Text style={nav.accountName} numberOfLines={1}>{`${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim() || 'My Account'}</Text>
-                <Text style={nav.accountEmail} numberOfLines={1}>{user?.email}</Text>
+
+              <Text style={nav.accountSectionLabel}>ACCOUNT</Text>
+              <View style={nav.accountItems}>
+                <Pressable style={({ pressed }) => [nav.accountItem, pathname === '/(tabs)/my-plans' && nav.accountItemActive, pressed && nav.accountItemPressed]} onPress={() => goToAccountPage('/(tabs)/my-plans')} accessibilityRole="button">
+                  <View style={nav.accountItemIcon}><Ionicons name="albums-outline" size={20} color={C.primaryBtn} /></View>
+                  <View style={nav.accountItemCopy}>
+                    <Text style={nav.accountItemText}>My Plans</Text>
+                    <Text style={nav.accountItemHint}>Your eSIMs and data usage</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#98A2B3" />
+                </Pressable>
+                <Pressable style={({ pressed }) => [nav.accountItem, pressed && nav.accountItemPressed]} onPress={openBasketFromAccount} accessibilityRole="button" accessibilityLabel={`Basket, ${cartItem?.quantity ?? 0} items`}>
+                  <View style={nav.accountItemIcon}><Ionicons name="basket-outline" size={20} color={C.primaryBtn} /></View>
+                  <View style={nav.accountItemCopy}>
+                    <Text style={nav.accountItemText}>Basket</Text>
+                    <Text style={nav.accountItemHint}>{cartItem ? 'Your selected plan is ready' : 'Your basket is empty'}</Text>
+                  </View>
+                  <View style={[nav.accountCartCount, !!cartItem && nav.accountCartCountActive]}>
+                    <Text style={[nav.accountCartCountText, !!cartItem && nav.accountCartCountTextActive]}>{cartItem?.quantity ?? 0}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#98A2B3" />
+                </Pressable>
+                <Pressable style={({ pressed }) => [nav.accountItem, pathname === '/(tabs)/profile' && nav.accountItemActive, pressed && nav.accountItemPressed]} onPress={() => goToAccountPage('/(tabs)/profile')} accessibilityRole="button">
+                  <View style={nav.accountItemIcon}><Ionicons name="person-outline" size={20} color={C.primaryBtn} /></View>
+                  <View style={nav.accountItemCopy}>
+                    <Text style={nav.accountItemText}>Personal information</Text>
+                    <Text style={nav.accountItemHint}>Manage your profile details</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#98A2B3" />
+                </Pressable>
+                {user?.signInMethod?.trim().toLowerCase() === SIGN_IN_METHODS.MANUAL.toLowerCase() && (
+                  <Pressable style={({ pressed }) => [nav.accountItem, pressed && nav.accountItemPressed]} onPress={() => goToAccountPage('/change-password')} accessibilityRole="button">
+                    <View style={nav.accountItemIcon}><Ionicons name="lock-closed-outline" size={20} color={C.primaryBtn} /></View>
+                    <View style={nav.accountItemCopy}>
+                      <Text style={nav.accountItemText}>Password & security</Text>
+                      <Text style={nav.accountItemHint}>Change your password</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color="#98A2B3" />
+                  </Pressable>
+                )}
               </View>
-              <Pressable onPress={closeAccountMenu} hitSlop={10} accessibilityLabel="Close account menu">
-                <Ionicons name="close" size={24} color={C.ink} />
-              </Pressable>
-            </View>
-            <View style={nav.accountDivider} />
-            <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/(tabs)/my-plans')}>
-              <Ionicons name="albums-outline" size={21} color={C.ink} />
-              <Text style={nav.accountItemText}>My Plans</Text>
-            </Pressable>
-            <Pressable style={nav.accountItem} onPress={openBasketFromAccount} accessibilityRole="button" accessibilityLabel={`Basket, ${cartItem?.quantity ?? 0} items`}>
-              <Ionicons name="basket-outline" size={21} color={C.ink} />
-              <Text style={nav.accountItemText}>Basket</Text>
-              <View style={[nav.accountCartCount, !!cartItem && nav.accountCartCountActive]}>
-                <Text style={[nav.accountCartCountText, !!cartItem && nav.accountCartCountTextActive]}>{cartItem?.quantity ?? 0}</Text>
+
+              <View style={nav.accountFooter}>
+                <Pressable style={({ pressed }) => [nav.accountLogout, pressed && nav.accountItemPressed]} onPress={() => void logout()} accessibilityRole="button">
+                  <View style={nav.accountLogoutIcon}><Ionicons name="log-out-outline" size={19} color="#B42318" /></View>
+                  <View style={nav.accountItemCopy}>
+                    <Text style={[nav.accountItemText, nav.logoutText]}>Log out</Text>
+                    <Text style={nav.accountItemHint}>Sign out of your account</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#B42318" />
+                </Pressable>
+                <Text style={nav.accountFooterNote}>eSIMify.me · Stay connected wherever you go</Text>
               </View>
-            </Pressable>
-            <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/(tabs)/profile')}>
-              <Ionicons name="person-outline" size={21} color={C.ink} />
-              <Text style={nav.accountItemText}>Profile</Text>
-            </Pressable>
-            {user?.signInMethod?.trim().toLowerCase() === SIGN_IN_METHODS.MANUAL.toLowerCase() && (
-              <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/change-password')}>
-                <Ionicons name="lock-closed-outline" size={21} color={C.ink} />
-                <Text style={nav.accountItemText}>Change Password</Text>
-              </Pressable>
-            )}
-            <View style={nav.accountDivider} />
-            <Pressable style={nav.accountItem} onPress={() => void logout()}>
-              <Ionicons name="log-out-outline" size={21} color="#B42318" />
-              <Text style={[nav.accountItemText, nav.logoutText]}>Log out</Text>
-            </Pressable>
+            </ScrollView>
           </Animated.View>
         </View>
       </Modal>
@@ -423,19 +456,34 @@ const nav = StyleSheet.create({
   menuTextActive: { fontFamily: 'Lexend_600SemiBold', color: C.primaryBtn },
   accountOverlay: { flex: 1, flexDirection: 'row' },
   accountBackdrop: { flex: 1, backgroundColor: '#000000' },
-  accountPanel: { width: '82%', maxWidth: 340, height: '100%', backgroundColor: C.white, paddingHorizontal: 20, elevation: 16 },
-  accountHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 20 },
-  accountAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
-  accountAvatarText: { color: C.white, fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
-  accountIdentity: { flex: 1, gap: 3 },
-  accountName: { color: C.ink, fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
-  accountEmail: { color: '#667085', fontSize: 12, fontFamily: 'Lexend_500Medium' },
-  accountDivider: { height: 1, backgroundColor: C.border, marginVertical: 8 },
-  accountItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8 },
-  accountItemText: { color: C.ink, fontSize: 14, fontFamily: 'Lexend_500Medium' },
-  accountCartCount: { minWidth: 23, height: 23, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto', paddingHorizontal: 6, borderRadius: 12, backgroundColor: '#f2f4f7' },
+  accountPanel: { width: '88%', maxWidth: 370, height: '100%', backgroundColor: '#F6F8F6', paddingHorizontal: 16, elevation: 20 },
+  accountContent: { flexGrow: 1, paddingBottom: 24 },
+  accountHero: { backgroundColor: '#176B4B', borderRadius: 22, padding: 18, marginBottom: 24 },
+  accountHeroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  accountEyebrow: { color: '#D6F0E1', fontSize: 10, letterSpacing: 1.4, fontFamily: 'Lexend_600SemiBold' },
+  accountClose: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: '#FFFFFF29' },
+  accountHeroIdentity: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  accountAvatar: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white },
+  accountAvatarText: { color: '#176B4B', fontSize: 17, fontFamily: 'Lexend_600SemiBold' },
+  accountIdentity: { flex: 1, gap: 4 },
+  accountName: { color: C.white, fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
+  accountEmail: { color: '#D6F0E1', fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  accountSectionLabel: { marginHorizontal: 4, marginBottom: 10, color: '#66756D', fontSize: 10, letterSpacing: 1.3, fontFamily: 'Lexend_600SemiBold' },
+  accountItems: { gap: 9 },
+  accountItem: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 15, borderWidth: 1, borderColor: '#E8ECE9', backgroundColor: C.white },
+  accountItemActive: { borderColor: '#B8DEC8', backgroundColor: '#F0F8F3' },
+  accountItemPressed: { opacity: 0.72 },
+  accountItemIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#EAF5EE' },
+  accountItemCopy: { flex: 1, gap: 3 },
+  accountItemText: { color: C.ink, fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
+  accountItemHint: { color: '#667085', fontSize: 10, fontFamily: 'Lexend_500Medium' },
+  accountCartCount: { minWidth: 23, height: 23, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderRadius: 12, backgroundColor: '#f2f4f7' },
   accountCartCountActive: { backgroundColor: C.green100 },
   accountCartCountText: { color: '#667085', fontSize: 11, fontFamily: 'Lexend_600SemiBold' },
   accountCartCountTextActive: { color: C.primaryBtn },
+  accountFooter: { marginTop: 'auto', paddingTop: 24 },
+  accountLogout: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 15, borderWidth: 1, borderColor: '#F4D7D4', backgroundColor: '#FFF8F7' },
+  accountLogoutIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#FDECEB' },
   logoutText: { color: '#B42318' },
+  accountFooterNote: { marginTop: 16, color: '#98A2B3', textAlign: 'center', fontSize: 10, fontFamily: 'Lexend_500Medium' },
 });

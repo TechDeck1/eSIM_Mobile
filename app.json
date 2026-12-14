@@ -4,11 +4,11 @@
     "slug": "esim-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/site_logo.png",
     "scheme": "esim",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png",
+      "icon": "./assets/images/site_logo.png",
       "bundleIdentifier": "com.esim.mobile",
       "buildNumber": "1",
       "config": {
@@ -18,7 +18,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/icon.png"
+        "foregroundImage": "./assets/images/site_logo.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.esim.mobile",
@@ -26,7 +26,7 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./favicon.ico"
     },
     "plugins": [
       "expo-router",
@@ -52,7 +52,19 @@
         }
       ],
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "react-native-fbsdk-next",
+        {
+          "appID": "1166690899230100",
+          "clientToken": "df0fa9e1b4965d115da5317e154d9a8a",
+          "displayName": "eSIM Mobile",
+          "scheme": "fb1166690899230100",
+          "advertiserIDCollectionEnabled": false,
+          "autoLogAppEventsEnabled": false,
+          "isAutoInitEnabled": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

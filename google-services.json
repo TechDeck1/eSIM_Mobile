@@ -1,39 +1,39 @@
-{
-  "project_info": {
-    "project_number": "183044310286",
-    "project_id": "esimify-me",
-    "storage_bucket": "esimify-me.firebasestorage.app"
-  },
-  "client": [
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:183044310286:android:6b759f000143deef53835f",
-        "android_client_info": {
-          "package_name": "com.esim.mobile"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "183044310286-eojek29abjmiulvagb9s39803h38kalb.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCL0ptboCk-kmQwru0d8V6YC49XL21GuEo"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "183044310286-eojek29abjmiulvagb9s39803h38kalb.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+  {
+    "project_info": {
+      "project_number": "183044310286",
+      "project_id": "esimify-me",
+      "storage_bucket": "esimify-me.firebasestorage.app"
+    },
+    "client": [
+      {
+        "client_info": {
+          "mobilesdk_app_id": "1:183044310286:android:6b759f000143deef53835f",
+          "android_client_info": {
+            "package_name": "com.esim.mobile"
+          }
+        },
+        "oauth_client": [
+          {
+            "client_id": "183044310286-eojek29abjmiulvagb9s39803h38kalb.apps.googleusercontent.com",
+            "client_type": 3
+          }
+        ],
+        "api_key": [
+          {
+            "current_key": "AIzaSyCL0ptboCk-kmQwru0d8V6YC49XL21GuEo"
+          }
+        ],
+        "services": {
+          "appinvite_service": {
+            "other_platform_oauth_client": [
+              {
+                "client_id": "183044310286-eojek29abjmiulvagb9s39803h38kalb.apps.googleusercontent.com",
+                "client_type": 3
+              }
+            ]
+          }
         }
       }
-    }
-  ],
-  "configuration_version": "1"
-}
+    ],
+    "configuration_version": "1"
+  }

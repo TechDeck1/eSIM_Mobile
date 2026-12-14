@@ -4,11 +4,12 @@ import Svg, { Path } from 'react-native-svg';
 
 type SocialSignInOptionsProps = {
   onGooglePress: () => void;
+  onFacebookPress: () => void;
   disabled?: boolean;
   heading?: 'Sign in with' | 'Sign up with';
 };
 
-export function SocialSignInOptions({ onGooglePress, disabled = false, heading = 'Sign in with' }: SocialSignInOptionsProps) {
+export function SocialSignInOptions({ onGooglePress, onFacebookPress, disabled = false, heading = 'Sign in with' }: SocialSignInOptionsProps) {
   return (
     <View style={styles.container}>
       <View style={styles.headingGroup}>
@@ -37,9 +38,16 @@ export function SocialSignInOptions({ onGooglePress, disabled = false, heading =
           </Svg>
         </Pressable>
 
-        <View style={styles.iconButton} accessibilityLabel="Facebook">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Continue with Facebook"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onFacebookPress}
+          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}
+        >
           <Ionicons name="logo-facebook" size={21} color="#1877F2" />
-        </View>
+        </Pressable>
       </View>
     </View>
   );

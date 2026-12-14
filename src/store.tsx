@@ -7,8 +7,9 @@ import {
   setAuthSession,
   subscribeToSessionExpiration,
 } from '@/api/auth-session';
-import { completeGuestOrderRegistration, googleLogin, login, register, restoreUser } from '@/services/authService';
+import { completeGuestOrderRegistration, facebookLogin, googleLogin, login, register, restoreUser } from '@/services/authService';
 import { clearGoogleAuth } from '@/services/google-auth';
+import { clearFacebookAuth } from '@/services/facebook-auth';
 import type { User } from '@/types/auth';
 import type { CountryProduct } from '@/types/country';
 import type { CartItem } from '@/types/cart';
@@ -27,6 +28,7 @@ type StoreState = {
   isAuthenticated: boolean;
   signIn: (payload: { email: string; password: string }) => Promise<User>;
   signInWithGoogle: () => Promise<User | null>;
+  signInWithFacebook: () => Promise<User | null>;
   signUp: (payload: { email: string; password: string; firstName: string; lastName?: string; phoneNumber?: string }) => Promise<User>;
   completeGuestOrderSignUp: (registrationToken: string) => Promise<User>;
   signOut: () => Promise<void>;
@@ -231,8 +233,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return session.user;
   }
 
+  async function signInWithFacebook(): Promise<User | null> {
+    const session = await facebookLogin();
+    if (!session) return null;
+    await setAuthSession(session.token, session.user);
+    setUser(session.user);
+    return session.user;
+  }
+
   async function signOut(): Promise<void> {
-    await Promise.all([clearSession(), clearGoogleAuth(), SecureStore.deleteItemAsync(CART_STORAGE_KEY)]);
+    await Promise.all([clearSession(), clearGoogleAuth(), clearFacebookAuth(), SecureStore.deleteItemAsync(CART_STORAGE_KEY)]);
     setUser(null);
     setCartItem(null);
     setCartOpen(false);
@@ -279,6 +289,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         isAuthenticated: user !== null,
         signIn,
         signInWithGoogle,
+        signInWithFacebook,
         signUp,
         completeGuestOrderSignUp,
         signOut,
