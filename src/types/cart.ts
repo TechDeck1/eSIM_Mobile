@@ -8,4 +8,6 @@ export type CartItem = {
   currency: string;
   currencySymbol: string;
   quantity: 1;
+  iccid?: string | null;
+  confirmPlanReplacement?: boolean;
 };

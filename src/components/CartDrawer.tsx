@@ -33,7 +33,7 @@ const EMPTY_ADDRESS: BillingAddress = {
 export function CartDrawer() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, isAuthReady, cartItem, cartReady, cartOpen, closeCart, removeCartItem } = useStore();
+  const { user, isAuthReady, cartItem, cartReady, cartOpen, closeCart, removeCartItem, currency, currencyLoading, cartPriceRefreshing, cartPriceRefreshError, retryCartPriceRefresh } = useStore();
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const [slide] = useState(() => new Animated.Value(0));
   const [deviceCheckerOpen, setDeviceCheckerOpen] = useState(false);
@@ -129,12 +129,18 @@ export function CartDrawer() {
   };
 
   const subtotal = cartItem?.price ?? 0;
+  const cartCurrencyMismatch = !!cartItem && cartItem.currency.trim().toUpperCase() !== currency;
   const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [panelWidth, 0] });
   const backdropOpacity = slide.interpolate({ inputRange: [0, 1], outputRange: [0, 0.38] });
 
   const continueToPayment = async () => {
     if (!cartItem) return;
     setFormError('');
+    if (currencyLoading || cartPriceRefreshing || cartCurrencyMismatch) return;
+    if (cartPriceRefreshError) {
+      setFormError('Update the plan price for your selected currency before checkout.');
+      return;
+    }
     if (!formReady) return;
     setLoading(true);
     try {
@@ -268,6 +274,20 @@ export function CartDrawer() {
                         </View>
                       </View>
                     </View>
+                    {(currencyLoading || cartPriceRefreshing || cartCurrencyMismatch) && (
+                      <View style={styles.priceRefreshing}>
+                        {cartPriceRefreshing ? <ActivityIndicator size="small" color="#208e63" /> : null}
+                        <Text style={styles.priceRefreshingText}>{currencyLoading ? 'Loading selected currency…' : `Updating price for ${currency}…`}</Text>
+                      </View>
+                    )}
+                    {!!cartPriceRefreshError && (
+                      <View style={styles.priceRefreshError}>
+                        <Text style={styles.priceRefreshErrorText}>We couldn’t refresh this item for your selected currency. Retry before checkout.</Text>
+                        <Pressable onPress={retryCartPriceRefresh} disabled={cartPriceRefreshing} accessibilityRole="button">
+                          <Text style={styles.priceRetry}>Retry</Text>
+                        </Pressable>
+                      </View>
+                    )}
 
                     <View style={styles.compatibilityCard}>
                       <View style={styles.compatibilityHeading}>
@@ -330,9 +350,9 @@ export function CartDrawer() {
                         </View>
                       ) : (
                         <Pressable
-                          style={({ pressed }) => [styles.continueButton, (pressed || loading) && styles.pressed]}
+                          style={({ pressed }) => [styles.continueButton, (pressed || loading || currencyLoading || cartCurrencyMismatch || cartPriceRefreshing || !!cartPriceRefreshError) && styles.pressed]}
                           onPress={() => void continueToPayment()}
-                          disabled={loading}
+                          disabled={loading || currencyLoading || cartCurrencyMismatch || cartPriceRefreshing || !!cartPriceRefreshError}
                           accessibilityRole="button"
                           accessibilityLabel="Continue to payment"
                         >
@@ -395,6 +415,11 @@ const styles = StyleSheet.create({
   itemFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 5 },
   singleQuantity: { color: '#667085', fontSize: 12, fontFamily: 'Lexend_500Medium' },
   price: { color: '#16201c', fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
+  priceRefreshing: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 11, borderRadius: 9, backgroundColor: '#f2faf5' },
+  priceRefreshingText: { flex: 1, color: '#176b42', fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  priceRefreshError: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 11, borderRadius: 9, backgroundColor: '#fef3f2' },
+  priceRefreshErrorText: { flex: 1, color: '#b42318', fontSize: 12, lineHeight: 17, fontFamily: 'Lexend_500Medium' },
+  priceRetry: { color: '#157a49', fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
   compatibilityCard: { marginTop: 14, padding: 14, borderWidth: 1, borderColor: '#EAECF0', borderRadius: 12, backgroundColor: '#fff' },
   compatibilityHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   compatibilityCopy: { flex: 1, gap: 4 },

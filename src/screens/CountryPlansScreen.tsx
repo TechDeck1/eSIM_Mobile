@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, LayoutAnimation, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, UIManager, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +19,10 @@ type CountryPlansScreenProps = {
 
 const COVERAGE_PREVIEW_COUNT = 12;
 
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 const theme = {
   ground: '#ffffff',
   surface: '#f7faf8',
@@ -34,6 +38,7 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
   const { addToCart, openCart, cartReady, user, signIn } = useStore();
   const { country, products, coverage, loadingCountry, loadingPlans, error } = useCountryPlans(countryName);
   const [selectedId, setSelectedId] = useState('');
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [coverageExpanded, setCoverageExpanded] = useState(false);
   const [search, setSearch] = useState('');
   const [suggestions, setSuggestions] = useState<DestinationSearchResult[]>([]);
@@ -47,6 +52,7 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
 
   useEffect(() => {
     setCoverageExpanded(false);
+    setDetailsExpanded(false);
   }, [country?.countryName]);
 
   useEffect(() => {
@@ -56,6 +62,10 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
       setSelectedId('');
     }
   }, [productId, products]);
+
+  useEffect(() => {
+    setDetailsExpanded(false);
+  }, [selectedId]);
   const selectedProduct = useMemo(
     () => products.find((item) => item.stripeProductId === selectedId) ?? products[0],
     [products, selectedId],
@@ -137,18 +147,19 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
       <NavBar />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.pageContent}>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => router.canGoBack() ? router.back() : router.replace('/destinations')}
-          accessibilityRole="button"
-          accessibilityLabel="Back to destinations"
-        >
-          <Ionicons name="arrow-back" size={19} color={theme.text} />
-          <Text style={[styles.backText, { color: theme.text }]}>Back to destinations</Text>
-        </Pressable>
-        <Text style={[styles.title, { color: theme.text }]}>
-          Buy Data Only eSIM for <Text style={{ color: theme.primary }}>{title}</Text>
-        </Text>
+        <View style={styles.titleRow}>
+          <Pressable
+            style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            onPress={() => router.canGoBack() ? router.back() : router.replace('/destinations')}
+            accessibilityRole="button"
+            accessibilityLabel="Back to destinations"
+          >
+            <Ionicons name="arrow-back" size={19} color={theme.text} />
+          </Pressable>
+          <Text style={[styles.title, { color: theme.text }]}>
+            Buy Data Only eSIM for <Text style={{ color: theme.primary }}>{title}</Text>
+          </Text>
+        </View>
 
         <View style={styles.searchContainer}>
           <View style={[styles.searchBox, { borderColor: theme.border, backgroundColor: theme.ground }]}>
@@ -231,16 +242,46 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
                   })}
                 </View>
 
-                <View style={styles.description}>
-                  <Text style={[styles.descriptionTitle, { color: theme.text }]}>Description</Text>
-                  {selectedDetails.length > 0 ? selectedDetails.map((detail, index) => (
-                    <View key={`${index}-${detail}`} style={styles.detailRow}>
-                      <Ionicons name="checkmark" size={17} color={theme.primary} />
+                <Pressable
+                  style={[styles.buyButton, { backgroundColor: theme.primary, opacity: cartReady ? 1 : 0.6 }]}
+                  disabled={!cartReady || !selectedProduct}
+                  onPress={handleAddToCart}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="cart-outline" size={18} color="#fff" />
+                  <Text style={styles.buyButtonText}>Add to Cart</Text>
+                </Pressable>
+
+                <View style={[styles.description, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <Pressable
+                    style={styles.descriptionHeading}
+                    onPress={() => {
+                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                      setDetailsExpanded((expanded) => !expanded);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: detailsExpanded }}
+                    accessibilityLabel={detailsExpanded ? 'Hide plan details' : 'Show plan details'}
+                  >
+                    <View style={[styles.descriptionHeadingIcon, { backgroundColor: theme.ground }]}>
+                      <Ionicons name="list-outline" size={18} color={theme.primary} />
+                    </View>
+                    <View style={styles.descriptionHeadingCopy}>
+                      <Text style={[styles.descriptionTitle, { color: theme.text }]}>Plan details</Text>
+                      <Text style={[styles.descriptionSubtitle, { color: theme.textSecondary }]}>{detailsExpanded ? 'What’s included in this plan' : 'Tap to view plan details'}</Text>
+                    </View>
+                    <Ionicons name={detailsExpanded ? 'chevron-up' : 'chevron-down'} size={19} color={theme.textSecondary} />
+                  </Pressable>
+                  {detailsExpanded && (selectedDetails.length > 0 ? selectedDetails.map((detail, index) => (
+                    <View key={`${index}-${detail}`} style={[styles.detailRow, { backgroundColor: theme.ground }]}>
+                      <View style={styles.detailIcon}>
+                        <Ionicons name="checkmark" size={13} color={theme.primary} />
+                      </View>
                       <Text style={[styles.body, styles.detailText, { color: theme.textSecondary }]}>{detail}</Text>
                     </View>
                   )) : selectedProduct?.productDescription ? (
-                    <Text style={[styles.body, { color: theme.textSecondary }]}>{selectedProduct.productDescription}</Text>
-                  ) : null}
+                    <Text style={[styles.body, styles.descriptionFallback, { color: theme.textSecondary, backgroundColor: theme.ground }]}>{selectedProduct.productDescription}</Text>
+                  ) : null)}
                 </View>
 
                 {coverage.length > 0 && (
@@ -274,15 +315,6 @@ export function CountryPlansScreen({ countryName, productId }: CountryPlansScree
                   </View>
                 )}
 
-                <Pressable
-                  style={[styles.buyButton, { backgroundColor: theme.primary, opacity: cartReady ? 1 : 0.6 }]}
-                  disabled={!cartReady || !selectedProduct}
-                  onPress={handleAddToCart}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="cart-outline" size={18} color="#fff" />
-                  <Text style={styles.buyButtonText}>Add to Cart</Text>
-                </Pressable>
               </>
             )}
           </View>
@@ -449,9 +481,9 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scrollContent: { paddingBottom: 0, backgroundColor: '#ffffff' },
   pageContent: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 18, backgroundColor: '#ffffff' },
-  backButton: { minHeight: 36, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 },
-  backText: { fontSize: 13, fontFamily: 'Lexend_500Medium' },
-  title: { fontSize: 26, lineHeight: 35, fontFamily: 'Lexend_600SemiBold' },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  backButton: { width: 38, height: 38, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 19, borderWidth: 1 },
+  title: { flex: 1, fontSize: 26, lineHeight: 35, fontFamily: 'Lexend_600SemiBold' },
   body: { fontSize: 14, lineHeight: 22, fontFamily: 'Lexend_500Medium' },
   searchContainer: { position: 'relative', zIndex: 10, elevation: 10 },
   searchBox: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -468,10 +500,16 @@ const styles = StyleSheet.create({
   planOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   planOption: { minHeight: 40, borderWidth: 1, borderRadius: 5, paddingHorizontal: 16, paddingVertical: 9, justifyContent: 'center' },
   planOptionText: { fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
-  description: { gap: 8 },
-  descriptionTitle: { fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
-  detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
+  description: { gap: 9, padding: 14, borderRadius: 14, borderWidth: 1 },
+  descriptionHeading: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingBottom: 3 },
+  descriptionHeadingIcon: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  descriptionHeadingCopy: { flex: 1, gap: 2 },
+  descriptionTitle: { fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
+  descriptionSubtitle: { fontSize: 11, fontFamily: 'Lexend_500Medium' },
+  detailRow: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 },
+  detailIcon: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#e6f5ec' },
   detailText: { flex: 1 },
+  descriptionFallback: { padding: 12, borderRadius: 9, overflow: 'hidden' },
   planName: { fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
   coverage: { borderRadius: 12, padding: 14, gap: 12, borderWidth: 1 },
   coverageHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },

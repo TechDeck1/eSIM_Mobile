@@ -5,6 +5,7 @@ import { useRouter, usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useStore } from '@/store';
 import { loginHref } from '@/utils/auth-navigation';
+import { SIGN_IN_METHODS } from '@/constants/auth';
 
 const C = {
   white: '#ffffff',
@@ -31,8 +32,9 @@ export function NavBar() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { user, signOut, cartItem, openCart } = useStore();
+  const { user, signOut, cartItem, openCart, currency, supportedCurrencies, currencyLoading, setCurrency } = useStore();
   const [open, setOpen] = useState(false);
+  const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [visible, setVisible] = useState(false); // stays true while the menu fades out
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountVisible, setAccountVisible] = useState(false);
@@ -94,6 +96,14 @@ export function NavBar() {
     router.push(path as Href);
   };
 
+  const openBasketFromAccount = () => {
+    accountAnim.stopAnimation();
+    accountAnim.setValue(0);
+    setAccountOpen(false);
+    setAccountVisible(false);
+    openCart();
+  };
+
   const logout = async () => {
     accountAnim.stopAnimation();
     setAccountOpen(false);
@@ -143,6 +153,15 @@ export function NavBar() {
 
         <View style={nav.right}>
           <Pressable
+            onPress={() => setCurrencyPickerOpen(true)}
+            style={({ pressed }) => [nav.currencyButton, pressed && nav.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`Currency: ${currency}. Change currency`}
+          >
+            <Text style={nav.currencyText}>{currency}</Text>
+            <Ionicons name="chevron-down" size={13} color={C.ink} />
+          </Pressable>
+          <Pressable
               onPress={openCart}
               style={({ pressed }) => [nav.iconBtn, pressed && nav.pressed]}
               accessibilityRole="button"
@@ -188,6 +207,42 @@ export function NavBar() {
           </Pressable>
         </View>
       </View>
+
+      <Modal visible={currencyPickerOpen} transparent animationType="fade" onRequestClose={() => setCurrencyPickerOpen(false)}>
+        <View style={nav.currencyBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setCurrencyPickerOpen(false)} accessibilityLabel="Close currency selector" />
+          <View style={nav.currencyDialog}>
+            <View style={nav.currencyHeader}>
+              <Text style={nav.currencyTitle}>Select currency</Text>
+              <Pressable onPress={() => setCurrencyPickerOpen(false)} hitSlop={10} accessibilityLabel="Close currency selector">
+                <Ionicons name="close" size={22} color={C.ink} />
+              </Pressable>
+            </View>
+            {currencyLoading ? <Text style={nav.currencyHint}>Loading currencies…</Text> : supportedCurrencies.length === 0 ? (
+              <Text style={nav.currencyHint}>Currencies are currently unavailable. Please try again later.</Text>
+            ) : (
+              <ScrollView style={nav.currencyList}>
+                {supportedCurrencies.map((item) => {
+                  const selected = item.currencyCode === currency;
+                  return (
+                    <Pressable
+                      key={item.currencyCode}
+                      style={[nav.currencyOption, selected && nav.currencyOptionSelected]}
+                      onPress={() => { setCurrency(item.currencyCode); setCurrencyPickerOpen(false); }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text style={nav.currencySymbol}>{item.symbol}</Text>
+                      <Text style={[nav.currencyOptionText, selected && nav.currencyOptionTextSelected]}>{item.currencyCode}</Text>
+                      {selected && <Ionicons name="checkmark" size={19} color={C.primaryBtn} />}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       {/*
         The menu floats above the page in a Modal, so nothing underneath moves,
@@ -284,14 +339,23 @@ export function NavBar() {
               <Ionicons name="albums-outline" size={21} color={C.ink} />
               <Text style={nav.accountItemText}>My Plans</Text>
             </Pressable>
+            <Pressable style={nav.accountItem} onPress={openBasketFromAccount} accessibilityRole="button" accessibilityLabel={`Basket, ${cartItem?.quantity ?? 0} items`}>
+              <Ionicons name="basket-outline" size={21} color={C.ink} />
+              <Text style={nav.accountItemText}>Basket</Text>
+              <View style={[nav.accountCartCount, !!cartItem && nav.accountCartCountActive]}>
+                <Text style={[nav.accountCartCountText, !!cartItem && nav.accountCartCountTextActive]}>{cartItem?.quantity ?? 0}</Text>
+              </View>
+            </Pressable>
             <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/(tabs)/profile')}>
               <Ionicons name="person-outline" size={21} color={C.ink} />
               <Text style={nav.accountItemText}>Profile</Text>
             </Pressable>
-            <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/change-password')}>
-              <Ionicons name="lock-closed-outline" size={21} color={C.ink} />
-              <Text style={nav.accountItemText}>Change Password</Text>
-            </Pressable>
+            {user?.signInMethod?.trim().toLowerCase() === SIGN_IN_METHODS.MANUAL.toLowerCase() && (
+              <Pressable style={nav.accountItem} onPress={() => goToAccountPage('/change-password')}>
+                <Ionicons name="lock-closed-outline" size={21} color={C.ink} />
+                <Text style={nav.accountItemText}>Change Password</Text>
+              </Pressable>
+            )}
             <View style={nav.accountDivider} />
             <Pressable style={nav.accountItem} onPress={() => void logout()}>
               <Ionicons name="log-out-outline" size={21} color="#B42318" />
@@ -310,20 +374,34 @@ const nav = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    minHeight: 56,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
-  logo: { width: 126, height: 34 },
+  logo: { width: 112, height: 32 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  cartBadge: { position: 'absolute', top: 2, right: 1, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#208e63', alignItems: 'center', justifyContent: 'center' },
+  currencyButton: { minWidth: 54, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 7, borderRadius: 10, backgroundColor: C.green100 },
+  currencyText: { color: C.primaryBtn, fontSize: 11, fontFamily: 'Lexend_600SemiBold' },
+  currencyBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: 'rgba(16,24,40,0.48)' },
+  currencyDialog: { width: '100%', maxWidth: 360, maxHeight: '75%', padding: 18, borderRadius: 16, backgroundColor: C.white, elevation: 16 },
+  currencyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 },
+  currencyTitle: { color: C.ink, fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
+  currencyHint: { color: '#667085', paddingVertical: 20, fontSize: 13, fontFamily: 'Lexend_500Medium' },
+  currencyList: { flexGrow: 0 },
+  currencyOption: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 9 },
+  currencyOptionSelected: { backgroundColor: C.green100 },
+  currencySymbol: { width: 25, color: '#667085', fontSize: 15, fontFamily: 'Lexend_500Medium' },
+  currencyOptionText: { flex: 1, color: C.ink, fontSize: 14, fontFamily: 'Lexend_500Medium' },
+  currencyOptionTextSelected: { color: C.primaryBtn, fontFamily: 'Lexend_600SemiBold' },
+  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#f5f7f6' },
+  cartBadge: { position: 'absolute', top: -1, right: -2, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: '#208e63', alignItems: 'center', justifyContent: 'center' },
   cartBadgeText: { color: '#fff', fontSize: 10, lineHeight: 13, fontFamily: 'Lexend_600SemiBold' },
   pressed: { opacity: 0.6 },
-  signinBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: C.primaryBtn },
-  signinText: { fontSize: 12, fontFamily: 'Lexend_600SemiBold', color: C.white },
-  avatarButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  avatarCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
-  avatarText: { color: C.white, fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
+  signinBtn: { minHeight: 34, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: C.primaryBtn },
+  signinText: { fontSize: 11, fontFamily: 'Lexend_600SemiBold', color: C.white },
+  avatarButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  avatarCircle: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: C.primaryBtn },
+  avatarText: { color: C.white, fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
   // Clips the slide animation so the menu appears from under the navbar
   overlay: { flex: 1, overflow: 'hidden' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
@@ -355,5 +433,9 @@ const nav = StyleSheet.create({
   accountDivider: { height: 1, backgroundColor: C.border, marginVertical: 8 },
   accountItem: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8 },
   accountItemText: { color: C.ink, fontSize: 14, fontFamily: 'Lexend_500Medium' },
+  accountCartCount: { minWidth: 23, height: 23, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto', paddingHorizontal: 6, borderRadius: 12, backgroundColor: '#f2f4f7' },
+  accountCartCountActive: { backgroundColor: C.green100 },
+  accountCartCountText: { color: '#667085', fontSize: 11, fontFamily: 'Lexend_600SemiBold' },
+  accountCartCountTextActive: { color: C.primaryBtn },
   logoutText: { color: '#B42318' },
 });

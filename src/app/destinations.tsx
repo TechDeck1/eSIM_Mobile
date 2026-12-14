@@ -440,7 +440,7 @@ export default function DestinationsScreen() {
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { gap, paddingHorizontal: gridPadding } : undefined}
         ItemSeparatorComponent={() => <View style={{ height: gap }} />}
-        contentContainerStyle={{ paddingBottom: isTablet ? 24 : 40 }}
+        contentContainerStyle={{ paddingBottom: 0 }}
         ListHeaderComponent={header}
         ListEmptyComponent={emptyView}
         ListFooterComponent={<Footer />}

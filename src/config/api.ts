@@ -41,6 +41,11 @@ export const API_ENDPOINTS = {
   },
   products: {
     byCountry: endpoint('Products/GetProductByCountryName'),
+    byId: (productId: string) => endpoint(`Products/${encodeURIComponent(productId)}`),
+    mostPopular: endpoint('Products/MostPopularProducts'),
+  },
+  currencies: {
+    supported: endpoint('Currency/Supported'),
   },
   checkout: {
     createPaymentIntent: endpoint('Stripe/Mobile/Payment/Create'),

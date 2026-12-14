@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 import {
   View,
   Text,
@@ -8,13 +9,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
-  ImageBackground,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { signinVectorUri } from '@/assets/auth-images';
 import { SocialSignInOptions } from '@/components/SocialSignInOptions';
 import { AuthLoadingOverlay } from '@/components/AuthLoadingOverlay';
 import { useAuthBackToWelcome } from '@/hooks/use-auth-back-to-welcome';
@@ -29,10 +29,41 @@ export default function LoginScreen() {
   const { handleLogin, handleGoogleLogin, loading, error } = useAuth();
 
   const [email, setEmail] = useState('');
+  const [rememberEmail, setRememberEmail] = useState(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [validationErrors, setValidationErrors] = useState({ email: '', password: '' });
   const [loadingMessage, setLoadingMessage] = useState('Logging in...');
+
+  useEffect(() => {
+    let active = true;
+    const loadRememberedEmail = async () => {
+      try {
+        const savedEmail = Platform.OS === 'web'
+          ? globalThis.localStorage?.getItem('esim.mobile.remembered-email')
+          : await SecureStore.getItemAsync('esim.mobile.remembered-email');
+        if (active && savedEmail) {
+          setEmail(savedEmail);
+          setRememberEmail(true);
+        }
+      } catch { /* Login still works when local storage is unavailable. */ }
+    };
+    void loadRememberedEmail();
+    return () => { active = false; };
+  }, []);
+
+  async function persistRememberedEmail(value: string | null) {
+    try {
+      if (Platform.OS === 'web') {
+        if (value) globalThis.localStorage?.setItem('esim.mobile.remembered-email', value);
+        else globalThis.localStorage?.removeItem('esim.mobile.remembered-email');
+      } else if (value) {
+        await SecureStore.setItemAsync('esim.mobile.remembered-email', value);
+      } else {
+        await SecureStore.deleteItemAsync('esim.mobile.remembered-email');
+      }
+    } catch { /* Never block sign-in because remembered-email storage is unavailable. */ }
+  }
 
   async function onSubmit() {
     const nextErrors = { email: '', password: '' };
@@ -49,6 +80,7 @@ export default function LoginScreen() {
     setLoadingMessage('Logging in...');
     const user = await handleLogin({ email, password });
     if (user) {
+      await persistRememberedEmail(rememberEmail ? email.trim() : null);
       router.replace(returnPath);
     }
   }
@@ -60,26 +92,23 @@ export default function LoginScreen() {
   }
 
   return (
-    <ImageBackground
-      source={{ uri: signinVectorUri }}
-      style={styles.bgImage}
-      resizeMode="cover"
-    >
-      <View style={styles.bgOverlay} />
-
+    <View style={styles.bgImage}>
       <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <Image source={require('@/assets/images/esimifyme.png')} style={styles.logo} resizeMode="contain" />
 
-          <Text style={styles.title}>Welcome</Text>
-          <Text style={styles.subtitle}>Enter your details to Sign In</Text>
+          <Text style={styles.eyebrow}>YOUR TRAVEL ACCOUNT</Text>
+          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.subtitle}>Sign in to manage your eSIMs and plans.</Text>
 
           {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
 
+          <Text style={styles.fieldLabel}>Email address</Text>
           <View style={styles.inputWrap}>
             <TextInput
               style={styles.input}
-              placeholder="Enter your email"
+              placeholder="name@example.com"
               placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               keyboardType="email-address"
@@ -93,6 +122,7 @@ export default function LoginScreen() {
             />
           </View>
           {!!validationErrors.email && <Text style={styles.fieldError}>{validationErrors.email}</Text>}
+          <Text style={styles.fieldLabel}>Password</Text>
           <View style={styles.inputWrap}>
             <TextInput
               style={styles.input}
@@ -118,9 +148,26 @@ export default function LoginScreen() {
           </View>
           {!!validationErrors.password && <Text style={styles.fieldError}>{validationErrors.password}</Text>}
 
-          <TouchableOpacity style={styles.forgotPassword} onPress={() => router.push('/forgot-password')}>
-            <Text style={styles.forgotPasswordText}>Forgot password?</Text>
-          </TouchableOpacity>
+          <View style={styles.optionsRow}>
+            <TouchableOpacity
+              style={styles.rememberOption}
+              onPress={() => {
+                setRememberEmail((remember) => {
+                  const next = !remember;
+                  if (!next) void persistRememberedEmail(null);
+                  return next;
+                });
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: rememberEmail }}
+            >
+              <Ionicons name={rememberEmail ? 'checkbox' : 'square-outline'} size={18} color={rememberEmail ? '#157a49' : '#667085'} />
+              <Text style={styles.rememberText}>Remember me</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/forgot-password')}>
+              <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity style={styles.button} onPress={onSubmit} disabled={loading}>
             <Text style={styles.buttonText}>Sign In</Text>
@@ -134,68 +181,86 @@ export default function LoginScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
       <AuthLoadingOverlay visible={loading} />
-    </ImageBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   bgImage: {
-    ...StyleSheet.absoluteFill,
+    flex: 1,
     width: '100%',
     height: '100%',
-  },
-  bgOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(13, 92, 55, 0.5)',
+    backgroundColor: '#eff7f1',
   },
   content: {
     flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
   },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
   card: {
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderRadius: 20,
-    padding: 32,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: '#e5ece7',
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingHorizontal: 26,
+    paddingVertical: 28,
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
+    shadowColor: '#174d32',
+    shadowOffset: { width: 0, height: 9 },
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 9,
   },
-  logo: { width: 150, height: 42, marginBottom: 8 },
-  title: { fontSize: 26, fontFamily: 'Lexend_600SemiBold', color: '#16201c', textAlign: 'center' },
+  logo: { width: 142, height: 40, marginBottom: 2 },
+  eyebrow: { color: '#157a49', backgroundColor: '#e6f5ec', overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, fontSize: 10, letterSpacing: 1, fontFamily: 'Lexend_600SemiBold' },
+  title: { fontSize: 28, lineHeight: 34, fontFamily: 'Lexend_600SemiBold', color: '#16201c', textAlign: 'center' },
   subtitle: {
     fontSize: 14,
+    lineHeight: 20,
     fontFamily: 'Lexend_500Medium',
     color: '#667085',
     textAlign: 'center',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   error: {
-    fontSize: 13,
+    width: '100%',
+    padding: 11,
+    borderRadius: 10,
+    backgroundColor: '#fef3f2',
+    fontSize: 12,
     fontFamily: 'Lexend_500Medium',
     color: '#DC2626',
     marginBottom: 12,
     textAlign: 'center',
   },
-  fieldError: { width: '100%', marginTop: -12, color: '#DC2626', fontSize: 12, fontFamily: 'Lexend_500Medium' },
-  forgotPassword: { alignSelf: 'flex-end', marginTop: -8 },
+  fieldLabel: { width: '100%', marginTop: 2, marginBottom: -6, color: '#344054', fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
+  fieldError: { width: '100%', marginTop: -8, color: '#DC2626', fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  optionsRow: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -1 },
+  rememberOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  rememberText: { color: '#667085', fontSize: 12, fontFamily: 'Lexend_500Medium' },
   forgotPasswordText: { color: '#157a49', fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
   inputWrap: {
     position: 'relative',
     width: '100%',
-    height: 52,
+    height: 54,
     borderWidth: 1,
-    borderColor: '#EAECE9',
-    borderRadius: 12,
-    backgroundColor: '#fff',
+    borderColor: '#dce7e0',
+    borderRadius: 13,
+    backgroundColor: '#f8faf9',
   },
   input: {
     width: '100%',
-    height: 50,
+    height: 52,
     borderWidth: 0,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: 13,
+    paddingHorizontal: 14,
     paddingRight: 48,
     paddingVertical: 0,
     textAlignVertical: 'center',
@@ -214,15 +279,16 @@ const styles = StyleSheet.create({
   },
   button: {
     width: '100%',
-    paddingVertical: 16,
-    borderRadius: 12,
+    minHeight: 54,
+    paddingVertical: 15,
+    borderRadius: 13,
     alignItems: 'center',
     backgroundColor: '#157a49',
-    marginTop: 8,
+    marginTop: 4,
   },
-  buttonText: { color: '#fff', fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
+  buttonText: { color: '#fff', fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
   noAccount: {
-    marginTop: 10,
+    marginTop: 4,
     fontSize: 13,
     fontFamily: 'Lexend_500Medium',
     color: '#667085',

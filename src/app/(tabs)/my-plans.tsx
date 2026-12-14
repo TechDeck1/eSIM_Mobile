@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { lightTheme as theme, type Theme } from '@/theme';
 import { useStore } from '@/store';
 import { getMyOrders, getUsage } from '@/services/esimService';
+import { getProductsByCountry } from '@/services/countryService';
 import type { ESimOrder, ESimUsage } from '@/types/esim';
+import type { CountryProduct } from '@/types/country';
 
-function PlanCard({ order }: { order: ESimOrder }) {
+function PlanCard({ order, onTopUp }: { order: ESimOrder; onTopUp: (order: ESimOrder) => void }) {
   const quota = order.dataQuotaBytes ?? (Number(order.dataQuotaMb) || 0) * 1024 * 1024;
   const used = Math.max(0, Math.min(quota, order.dataUsedBytes ?? 0));
   const remaining = Math.max(0, order.dataRemainingBytes ?? (quota - used));
@@ -58,18 +60,57 @@ function PlanCard({ order }: { order: ESimOrder }) {
           <Text style={styles.activateText}>Activate your plan first to view data usage.</Text>
         </View>
       )}
+      {order.topUpAvailable && (
+        <Pressable style={[styles.topUpButton, { backgroundColor: theme.primary }]} onPress={() => onTopUp(order)} accessibilityRole="button">
+          <Ionicons name="add-circle-outline" size={18} color="#fff" />
+          <Text style={styles.topUpButtonText}>Top Up Plan</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 export default function MyPlansScreen() {
   const router = useRouter();
-  const { user } = useStore();
+  const { user, currency, addTopUpToCart } = useStore();
   const userEmail = user?.email;
   const [orders, setOrders] = useState<ESimOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [topUpOrder, setTopUpOrder] = useState<ESimOrder | null>(null);
+  const [topUpProducts, setTopUpProducts] = useState<CountryProduct[]>([]);
+  const [topUpLoading, setTopUpLoading] = useState(false);
+  const [topUpError, setTopUpError] = useState('');
+  const [selectedTopUpId, setSelectedTopUpId] = useState('');
+  const [confirmPlanReplacement, setConfirmPlanReplacement] = useState(false);
+
+  const selectedTopUp = topUpProducts.find((product) => product.productPlanTypeUid === selectedTopUpId) ?? null;
+  const isPlanReplacement = !!selectedTopUpId && selectedTopUpId !== topUpOrder?.orderDetailProductCode;
+
+  const openTopUp = async (order: ESimOrder) => {
+    setTopUpOrder(order);
+    setTopUpProducts([]);
+    setSelectedTopUpId('');
+    setConfirmPlanReplacement(false);
+    setTopUpError('');
+    setTopUpLoading(true);
+    try {
+      const products = await getProductsByCountry(order.countrySupported || '', undefined, currency);
+      setTopUpProducts(products);
+      if (!products.length) setTopUpError('No top-up plans are available for this destination right now.');
+    } catch (loadError) {
+      setTopUpError(loadError instanceof Error ? loadError.message : 'Could not load top-up plans. Please try again.');
+    } finally {
+      setTopUpLoading(false);
+    }
+  };
+
+  const continueTopUp = () => {
+    if (!topUpOrder?.iccidNumber || !selectedTopUp || (isPlanReplacement && !confirmPlanReplacement)) return;
+    addTopUpToCart(selectedTopUp, topUpOrder.countrySupported || topUpOrder.orderDetailProductName || 'eSIM', topUpOrder.iccidNumber, isPlanReplacement && confirmPlanReplacement);
+    setTopUpOrder(null);
+  };
 
   const loadOrders = useCallback(async (isRefresh = false) => {
     if (!userEmail) return;
@@ -87,6 +128,9 @@ export default function MyPlansScreen() {
         const status = String(usage?.network_status ?? '').toUpperCase();
         const expired = status === 'EXPIRED' || (hasEnd && Date.parse(end!) <= Date.now());
         const active = !expired && hasStart && hasEnd && status === 'ACTIVE';
+        const hasLiveUsage = Number.isFinite(usage?.data_quota_bytes) && Number(usage?.data_quota_bytes) > 0 &&
+          Number.isFinite(usage?.data_used_bytes) && Number.isFinite(usage?.data_left_bytes);
+        const usageRatio = hasLiveUsage ? Number(usage?.data_used_bytes) / Number(usage?.data_quota_bytes) : 0;
         return {
           ...order,
           planStatus: expired ? 'EXPIRED' : active ? 'ACTIVE' : 'INACTIVE',
@@ -96,6 +140,7 @@ export default function MyPlansScreen() {
           dataQuotaBytes: usage?.data_quota_bytes,
           dataRemainingBytes: usage?.data_left_bytes,
           dataUsedBytes: usage?.data_used_bytes,
+          topUpAvailable: active && hasLiveUsage && usageRatio >= 0.9,
         };
       }));
       setOrders(hydrated);
@@ -149,8 +194,54 @@ export default function MyPlansScreen() {
             </Pressable>
           </View>
         )}
-        {!error && orders.map((order, index) => <PlanCard key={order.orderId ?? order.orderNumber ?? index} order={order} />)}
+        {!error && orders.map((order, index) => <PlanCard key={order.orderId ?? order.orderNumber ?? index} order={order} onTopUp={(value) => void openTopUp(value)} />)}
       </ScrollView>
+      <Modal visible={!!topUpOrder} transparent animationType="slide" onRequestClose={() => setTopUpOrder(null)}>
+        <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setTopUpOrder(null)} accessibilityLabel="Close top-up plans" />
+          <View style={styles.topUpModal}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleWrap}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Choose a top-up plan</Text>
+                <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>{topUpOrder?.countrySupported}</Text>
+              </View>
+              <Pressable onPress={() => setTopUpOrder(null)} hitSlop={10} accessibilityLabel="Close top-up plans">
+                <Ionicons name="close" size={23} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+            {topUpLoading ? <ActivityIndicator color={theme.primary} style={{ marginVertical: 28 }} /> : null}
+            {!!topUpError && <Text style={[styles.topUpError, { color: theme.error }]}>{topUpError}</Text>}
+            {!topUpLoading && topUpProducts.length > 0 && (
+              <ScrollView style={styles.topUpList}>
+                {topUpProducts.map((product) => {
+                  const id = product.productPlanTypeUid ?? '';
+                  const selected = id === selectedTopUpId;
+                  return (
+                    <Pressable key={product.stripeProductId} style={[styles.topUpOption, { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected ? theme.surface : theme.ground }]} onPress={() => { setSelectedTopUpId(id); setConfirmPlanReplacement(false); }} accessibilityRole="radio" accessibilityState={{ selected }}>
+                      <View style={styles.topUpOptionCopy}>
+                        <Text style={[styles.topUpPlanName, { color: theme.text }]}>{product.productName || product.planType?.name || 'eSIM data plan'}</Text>
+                        <Text style={[styles.topUpPlanPrice, { color: theme.textSecondary }]}>{product.productCurrencySymbol}{Number(product.productPricePublic ?? product.planType?.price).toFixed(2)} {product.productCurrency}</Text>
+                      </View>
+                      <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={selected ? theme.primary : theme.textSecondary} />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+            {!!selectedTopUp && !isPlanReplacement && <Text style={styles.topUpNotice}>Your new data will be added to the data remaining on this plan.</Text>}
+            {!!selectedTopUp && isPlanReplacement && (
+              <Pressable style={styles.replacementNotice} onPress={() => setConfirmPlanReplacement((confirmed) => !confirmed)} accessibilityRole="checkbox" accessibilityState={{ checked: confirmPlanReplacement }}>
+                <Ionicons name={confirmPlanReplacement ? 'checkbox' : 'square-outline'} size={20} color={theme.error} />
+                <Text style={[styles.replacementText, { color: theme.error }]}>This plan replaces your current plan and remaining data will be lost. I understand and want to continue.</Text>
+              </Pressable>
+            )}
+            <Pressable style={[styles.continueTopUpButton, { backgroundColor: theme.primary, opacity: selectedTopUp && (!isPlanReplacement || confirmPlanReplacement) ? 1 : 0.5 }]} onPress={continueTopUp} disabled={!selectedTopUp || (isPlanReplacement && !confirmPlanReplacement)}>
+              <Text style={styles.continueTopUpText}>Continue to Basket</Text>
+              <Ionicons name="arrow-forward" size={18} color="#fff" />
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -207,6 +298,25 @@ const styles = StyleSheet.create({
   remaining: { fontSize: 11, fontFamily: 'Lexend_500Medium', textAlign: 'right' },
   activateNotice: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: '#f5c97a', borderRadius: 8, backgroundColor: '#fffbf0' },
   activateText: { flex: 1, color: '#7a4c00', fontSize: 12, lineHeight: 17, fontFamily: 'Lexend_500Medium' },
+  topUpButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 9 },
+  topUpButtonText: { color: '#fff', fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(16,24,40,0.48)' },
+  topUpModal: { maxHeight: '82%', padding: 20, paddingBottom: 28, borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: '#fff', gap: 12 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  modalTitleWrap: { flex: 1, gap: 3 },
+  modalTitle: { fontSize: 19, fontFamily: 'Lexend_600SemiBold' },
+  modalSubtitle: { fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  topUpError: { fontSize: 13, lineHeight: 19, fontFamily: 'Lexend_500Medium' },
+  topUpList: { flexGrow: 0, maxHeight: 330 },
+  topUpOption: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8, padding: 12, borderWidth: 1, borderRadius: 11 },
+  topUpOptionCopy: { flex: 1, gap: 4 },
+  topUpPlanName: { fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
+  topUpPlanPrice: { fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  topUpNotice: { padding: 11, borderRadius: 9, backgroundColor: '#e8f5ee', color: '#176b42', fontSize: 12, lineHeight: 18, fontFamily: 'Lexend_500Medium' },
+  replacementNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 11, borderRadius: 9, backgroundColor: '#fef3f2' },
+  replacementText: { flex: 1, fontSize: 12, lineHeight: 18, fontFamily: 'Lexend_500Medium' },
+  continueTopUpButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 2, borderRadius: 10 },
+  continueTopUpText: { color: '#fff', fontSize: 14, fontFamily: 'Lexend_600SemiBold' },
   errorBox: { alignItems: 'center', gap: 12, padding: 16 },
   error: { fontSize: 14, textAlign: 'center', fontFamily: 'Lexend_500Medium' },
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13, padding: 24 },

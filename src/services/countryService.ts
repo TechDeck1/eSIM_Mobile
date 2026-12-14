@@ -25,13 +25,28 @@ export async function searchDestinations(searchTerm: string): Promise<Destinatio
 export async function getProductsByCountry(
   countryName: string,
   type?: string,
+  currency = 'USD',
 ): Promise<CountryProduct[]> {
-  const query = new URLSearchParams({ countryName });
+  const query = new URLSearchParams({ countryName, currency });
   if (type?.trim()) query.set('type', type.trim());
 
   const response = await get<CountryProduct[]>(`${API_ENDPOINTS.products.byCountry}?${query.toString()}`);
   const products = unwrap(response);
   return Array.isArray(products) ? products : [];
+}
+
+export async function getMostPopularProducts(currency = 'USD'): Promise<CountryProduct[]> {
+  const query = new URLSearchParams({ currency });
+  const response = await get<CountryProduct[]>(`${API_ENDPOINTS.products.mostPopular}?${query.toString()}`);
+  const products = unwrap(response);
+  return Array.isArray(products) ? products : [];
+}
+
+export async function getProductById(productId: string, currency = 'USD'): Promise<CountryProduct | null> {
+  const query = new URLSearchParams({ currency });
+  const response = await get<CountryProduct>(`${API_ENDPOINTS.products.byId(productId)}?${query.toString()}`);
+  const product = unwrap(response);
+  return product && typeof product === 'object' ? product : null;
 }
 
 export async function getCountryCoverage(countryName: string): Promise<string[]> {

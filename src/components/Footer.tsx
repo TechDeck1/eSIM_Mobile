@@ -29,33 +29,41 @@ export function Footer() {
   };
   return (
     <View style={foot.root}>
-      <View style={foot.top}>
+      <View style={foot.content}>
         <View style={foot.brand}>
-          <Image source={require('@/assets/images/esimifyme.png')} style={foot.logo} resizeMode="contain" />
-          <Text style={foot.brandText}>Global data plans for people with somewhere to be. Simple, instant and privately affordable.</Text>
-          <View style={foot.social}>
-            <TouchableOpacity onPress={() => Linking.openURL('https://www.instagram.com/esimify.me')} style={foot.socialBtn}>
-              <Ionicons name="logo-instagram" size={20} color={C.white} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => Linking.openURL('https://www.facebook.com/profile.php?id=61556793082022')} style={foot.socialBtn}>
-              <Ionicons name="logo-facebook" size={20} color={C.white} />
-            </TouchableOpacity>
+          <View style={foot.brandTop}>
+            <Image source={require('@/assets/images/esimifyme.png')} style={foot.logo} resizeMode="contain" />
+            <View style={foot.social}>
+              <TouchableOpacity accessibilityRole="link" accessibilityLabel="Instagram" onPress={() => Linking.openURL('https://www.instagram.com/esimify.me')} style={foot.socialBtn}>
+                <Ionicons name="logo-instagram" size={18} color={C.white} />
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="link" accessibilityLabel="Facebook" onPress={() => Linking.openURL('https://www.facebook.com/profile.php?id=61556793082022')} style={foot.socialBtn}>
+                <Ionicons name="logo-facebook" size={18} color={C.white} />
+              </TouchableOpacity>
+            </View>
           </View>
+          <Text style={foot.brandText}>Global data plans for people with somewhere to be. Simple, instant and privately affordable.</Text>
         </View>
-        <View style={foot.cols}>
-          <View style={foot.col}>
-            <Text style={foot.h4}>Product</Text>
+        <View style={foot.productSection}>
+          <Text style={foot.h4}>Popular plans</Text>
+          <View style={foot.productGrid}>
             {QUICK_LINKS.map((link) => (
-              <Text
+              <TouchableOpacity
                 key={link.productId}
-                style={foot.link}
+                style={foot.productLink}
                 onPress={() => router.push({
                   pathname: `/travel-esim-${link.country.toLowerCase()}`,
                   params: { productId: link.productId },
                 } as never)}
-              >{link.label}</Text>
+                accessibilityRole="link"
+              >
+                <Text style={foot.productLinkText}>{link.label}</Text>
+                <Ionicons name="arrow-forward" size={14} color={C.primaryBtn} />
+              </TouchableOpacity>
             ))}
           </View>
+        </View>
+        <View style={foot.utilityColumns}>
           <View style={foot.col}>
             <Text style={foot.h4}>Company</Text>
             <TouchableOpacity onPress={() => router.push('/about')}><Text style={foot.link}>About us</Text></TouchableOpacity>
@@ -85,18 +93,23 @@ export function Footer() {
 }
 
 const foot = StyleSheet.create({
-  root: { width: '100%', backgroundColor: C.green50, paddingHorizontal: 20, paddingTop: 32, paddingBottom: 24, marginTop: 24 },
-  top: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' },
-  brand: { width: '100%', gap: 10 },
-  logo: { width: 112, height: 28 },
-  brandText: { width: '100%', fontSize: 13, fontFamily: 'Lexend_500Medium', color: C.gray, lineHeight: 20 },
-  social: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  socialBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.primaryBtn, alignItems: 'center', justifyContent: 'center' },
-  cols: { width: '100%', flexDirection: 'row', flexWrap: 'nowrap', justifyContent: 'space-between', gap: 10 },
+  root: { width: '100%', backgroundColor: C.green50, paddingHorizontal: 18, paddingTop: 26, paddingBottom: 20, marginTop: 24, borderTopWidth: 1, borderTopColor: C.border },
+  content: { width: '100%', gap: 24 },
+  brand: { width: '100%', gap: 10, padding: 16, borderRadius: 16, backgroundColor: C.green50 },
+  brandTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  logo: { width: 116, height: 30 },
+  brandText: { width: '100%', fontSize: 12, fontFamily: 'Lexend_500Medium', color: C.gray, lineHeight: 18 },
+  social: { flexDirection: 'row', gap: 8 },
+  socialBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.primaryBtn, alignItems: 'center', justifyContent: 'center' },
+  productSection: { gap: 11 },
+  productGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  productLink: { width: '47%', minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.white },
+  productLinkText: { flex: 1, color: C.gray, fontSize: 10, lineHeight: 14, fontFamily: 'Lexend_500Medium' },
+  utilityColumns: { flexDirection: 'row', justifyContent: 'space-between', gap: 18 },
   col: { flex: 1, gap: 10, minWidth: 0 },
-  h4: { fontSize: 13, fontFamily: 'Lexend_600SemiBold', color: C.ink, marginBottom: 4 },
-  link: { fontSize: 12, fontFamily: 'Lexend_500Medium', color: C.gray },
-  bottom: { marginTop: 24, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 16, alignItems: 'center', gap: 12 },
+  h4: { fontSize: 13, fontFamily: 'Lexend_600SemiBold', color: C.ink, marginBottom: 2 },
+  link: { fontSize: 12, lineHeight: 17, fontFamily: 'Lexend_500Medium', color: C.gray },
+  bottom: { marginTop: 22, marginHorizontal: -18, marginBottom: -20, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 20, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white, alignItems: 'center', gap: 10 },
   legalRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' },
   legalLink: { fontSize: 12, fontFamily: 'Lexend_500Medium', color: C.primaryBtn },
   separator: { fontSize: 12, fontFamily: 'Lexend_500Medium', color: C.gray },

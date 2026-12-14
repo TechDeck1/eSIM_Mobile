@@ -9,13 +9,11 @@ import {
   Platform,
   ScrollView,
   Image,
-  ImageBackground,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { signupVectorUri } from '@/assets/auth-images';
 import { SocialSignInOptions } from '@/components/SocialSignInOptions';
 import { AuthLoadingOverlay } from '@/components/AuthLoadingOverlay';
 import { useAuthBackToWelcome } from '@/hooks/use-auth-back-to-welcome';
@@ -99,24 +97,20 @@ export default function RegisterScreen() {
   }
 
   return (
-    <ImageBackground
-      source={{ uri: signupVectorUri }}
-      style={styles.bgImage}
-      resizeMode="cover"
-    >
-      <View style={styles.bgOverlay} />
-
+    <View style={styles.bgImage}>
       <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.card}>
             <Image source={require('@/assets/images/esimifyme.png')} style={styles.logo} resizeMode="contain" />
 
-            <Text style={styles.title}>Welcome to eSIMIFY</Text>
+            <Text style={styles.eyebrow}>GET STARTED</Text>
+            <Text style={styles.title}>Create your account</Text>
             <Text style={styles.subtitle}>
-              Join the future of connectivity with eSIMIFY - sign up now!
+              Sign up to manage your eSIMs and stay connected on your next trip.
             </Text>
             {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
 
+            <Text style={styles.fieldLabel}>Full name</Text>
             <View style={styles.inputWrap}>
               <TextInput
                 style={styles.input}
@@ -132,6 +126,7 @@ export default function RegisterScreen() {
               />
             </View>
             {validationField === 'fullName' && !!validationError && <Text style={styles.fieldError}>{validationError}</Text>}
+            <Text style={styles.fieldLabel}>Email address</Text>
             <View style={styles.inputWrap}>
               <TextInput
                 style={styles.input}
@@ -148,6 +143,7 @@ export default function RegisterScreen() {
               />
             </View>
             {validationField === 'email' && !!validationError && <Text style={styles.fieldError}>{validationError}</Text>}
+            <Text style={styles.fieldLabel}>Password</Text>
             <View style={styles.inputWrap}>
               <TextInput
                 style={[styles.input, styles.passwordInput]}
@@ -194,23 +190,20 @@ export default function RegisterScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
       <AuthLoadingOverlay visible={loading || checkingGuestPurchase} />
-    </ImageBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   bgImage: {
-    ...StyleSheet.absoluteFill,
+    flex: 1,
     width: '100%',
     height: '100%',
-  },
-  bgOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(13, 92, 55, 0.5)',
+    backgroundColor: '#eff7f1',
   },
   content: {
     flex: 1,
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
   },
   scrollContent: {
     flexGrow: 1,
@@ -218,36 +211,50 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
   card: {
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderRadius: 20,
-    padding: 32,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: '#e5ece7',
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingHorizontal: 26,
+    paddingVertical: 28,
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
+    shadowColor: '#174d32',
+    shadowOffset: { width: 0, height: 9 },
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 9,
   },
-  logo: { width: 150, height: 42, marginBottom: 8 },
-  title: { fontSize: 26, fontFamily: 'Lexend_600SemiBold', color: '#16201c', textAlign: 'center' },
+  logo: { width: 142, height: 40, marginBottom: 2 },
+  eyebrow: { color: '#157a49', backgroundColor: '#e6f5ec', overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, fontSize: 10, letterSpacing: 1, fontFamily: 'Lexend_600SemiBold' },
+  title: { fontSize: 28, lineHeight: 34, fontFamily: 'Lexend_600SemiBold', color: '#16201c', textAlign: 'center' },
   subtitle: {
     fontSize: 14,
+    lineHeight: 20,
     fontFamily: 'Lexend_500Medium',
     color: '#667085',
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
+  fieldLabel: { width: '100%', marginTop: 2, marginBottom: -6, color: '#344054', fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
   inputWrap: {
     position: 'relative',
     width: '100%',
-    height: 52,
+    height: 54,
     borderWidth: 1,
-    borderColor: '#EAECE9',
-    borderRadius: 12,
-    backgroundColor: '#fff',
+    borderColor: '#dce7e0',
+    borderRadius: 13,
+    backgroundColor: '#f8faf9',
   },
   input: {
     width: '100%',
-    height: 50,
+    height: 52,
     borderWidth: 0,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: 13,
+    paddingHorizontal: 14,
     paddingVertical: 0,
     textAlignVertical: 'center',
     flexShrink: 1,
@@ -264,8 +271,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
   },
-  fieldError: { width: '100%', marginTop: -10, color: '#DC2626', fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  fieldError: { width: '100%', marginTop: -8, color: '#DC2626', fontSize: 12, fontFamily: 'Lexend_500Medium' },
   error: {
+    width: '100%',
+    padding: 11,
+    borderRadius: 10,
+    backgroundColor: '#fef3f2',
     fontSize: 13,
     fontFamily: 'Lexend_500Medium',
     color: '#DC2626',
@@ -274,13 +285,14 @@ const styles = StyleSheet.create({
   },
   button: {
     width: '100%',
-    paddingVertical: 16,
-    borderRadius: 12,
+    minHeight: 54,
+    paddingVertical: 15,
+    borderRadius: 13,
     alignItems: 'center',
     backgroundColor: '#157a49',
     marginTop: 4,
   },
-  buttonText: { color: '#fff', fontSize: 16, fontFamily: 'Lexend_600SemiBold' },
+  buttonText: { color: '#fff', fontSize: 15, fontFamily: 'Lexend_600SemiBold' },
   haveAccount: {
     marginTop: 10,
     fontSize: 13,

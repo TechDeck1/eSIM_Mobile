@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getCountries, getCountryCoverage, getProductsByCountry, searchDestinations } from '@/services/countryService';
 import type { Country, CountryCoverageItem, CountryProduct } from '@/types/country';
+import { useStore } from '@/store';
 
 function normalizeCountryName(value: string): string {
   return value.trim().toLocaleLowerCase();
@@ -29,6 +30,7 @@ function coverageFromIsoCodes(codes: string[]): CountryCoverageItem[] {
 }
 
 export function useCountryPlans(countryName: string) {
+  const { currency } = useStore();
   const [country, setCountry] = useState<Country | null>(null);
   const [products, setProducts] = useState<CountryProduct[]>([]);
   const [coverage, setCoverage] = useState<CountryCoverageItem[]>([]);
@@ -87,10 +89,10 @@ export function useCountryPlans(countryName: string) {
       setLoadingCountry(false);
 
       const [countryProducts, countryCoverage] = await Promise.all([
-        getProductsByCountry(matchedCountry.countryName, matchedCountry.type).then((items) =>
+        getProductsByCountry(matchedCountry.countryName, matchedCountry.type, currency).then((items) =>
           items.length || !matchedCountry.type
             ? items
-            : getProductsByCountry(matchedCountry.countryName),
+              : getProductsByCountry(matchedCountry.countryName, undefined, currency),
         ),
         (async (): Promise<CountryCoverageItem[]> => {
           const isRegion = matchedCountry.type?.trim().toLowerCase() === 'region';
@@ -124,7 +126,7 @@ export function useCountryPlans(countryName: string) {
       });
 
     return () => { cancelled = true; };
-  }, [countryName]);
+  }, [countryName, currency]);
 
   return { country, products, coverage, loadingCountry, loadingPlans, error };
 }

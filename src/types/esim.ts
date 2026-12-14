@@ -29,6 +29,7 @@ export type ESimOrder = {
   dataQuotaBytes?: number | null;
   dataRemainingBytes?: number | null;
   dataUsedBytes?: number | null;
+  topUpAvailable?: boolean;
 };
 
 export type ESimUsage = {

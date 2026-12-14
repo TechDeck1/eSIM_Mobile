@@ -98,8 +98,8 @@ export async function createGuestMobilePaymentIntent(product: CartItem, email: s
     billingAddressPostcode: null,
     isOrderCreated: false,
     productPlanTypeUid: product.productPlanTypeUid ?? '',
-    iccid: null,
-    confirmPlanReplacement: false,
+    iccid: product.iccid ?? null,
+    confirmPlanReplacement: product.confirmPlanReplacement ?? false,
   };
   const fingerprint = JSON.stringify({ email: normalizedEmail, payment });
   const attemptId = await getGuestAttemptId(fingerprint);
@@ -171,8 +171,8 @@ export async function createMobilePaymentIntent(
     billingAddressPostcode: address.postalCode,
     isOrderCreated: false,
     productPlanTypeUid,
-    iccid: null,
-    confirmPlanReplacement: false,
+    iccid: product.iccid ?? null,
+    confirmPlanReplacement: product.confirmPlanReplacement ?? false,
   });
   return parseMobileCheckout(response.data as PaymentIntentResponse | null);
 }

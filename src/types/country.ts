@@ -31,6 +31,16 @@ export type CountryProduct = {
   productCurrency: string;
   productCurrencySymbol: string;
   productPlanTypeUid?: string;
+  countryISO2Code?: string;
+  planType?: {
+    name?: string;
+    dataQuotaMb?: number;
+    validityDays?: number;
+    price?: number | string;
+    uid?: string;
+    countriesEnabled?: string;
+    [key: string]: unknown;
+  } | null;
   productbltpnt1?: string;
   productbltpnt2?: string;
   productbltpnt3?: string;

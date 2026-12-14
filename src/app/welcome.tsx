@@ -8,6 +8,7 @@ import {
   Image,
   Linking,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,9 +17,10 @@ import { NavBar } from '@/components/NavBar';
 import { Footer } from '@/components/Footer';
 import { FaqAccordionItem } from '@/components/FaqAccordionItem';
 import { useEffect, useState } from 'react';
-import { searchDestinations } from '@/services/countryService';
-import type { DestinationSearchResult } from '@/types/country';
+import { getMostPopularProducts, searchDestinations } from '@/services/countryService';
+import type { CountryProduct, DestinationSearchResult } from '@/types/country';
 import { countrySlug } from '@/utils/country';
+import { useStore } from '@/store';
 
 const C = {
   green900: '#0d5c37',
@@ -393,6 +395,105 @@ function TrustBar() {
   );
 }
 
+function FeaturedPlans({ products, loading, error, onBuy, onRetry, onViewAll }: {
+  products: CountryProduct[];
+  loading: boolean;
+  error: string;
+  onBuy: (product: CountryProduct) => void;
+  onRetry: () => void;
+  onViewAll: () => void;
+}) {
+  return (
+    <View style={featured.section}>
+      <View style={featured.headingRow}>
+        <View style={featured.headingCopy}>
+          <Text style={featured.eyebrow}>TRAVEL-READY CONNECTIVITY</Text>
+          <Text style={featured.heading}>Popular eSIM plans</Text>
+        </View>
+        <TouchableOpacity onPress={onViewAll} accessibilityRole="link" style={featured.viewAll}>
+          <Text style={featured.viewAllText}>View all</Text>
+          <Ionicons name="arrow-forward" size={15} color={C.green700} />
+        </TouchableOpacity>
+      </View>
+      {loading ? (
+        <ActivityIndicator color={C.green700} style={{ paddingVertical: 28 }} />
+      ) : error ? (
+        <View style={featured.errorBox}>
+          <Text style={featured.errorText}>{error}</Text>
+          <TouchableOpacity onPress={onRetry}><Text style={featured.retryText}>Try again</Text></TouchableOpacity>
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={featured.list}>
+          {products.map((product) => {
+            const plan = product.planType;
+            const price = Number(product.productPricePublic ?? plan?.price);
+            const dataMb = Number(plan?.dataQuotaMb);
+            const data = Number.isFinite(dataMb) ? dataMb >= 1024 ? `${(dataMb / 1024).toFixed(dataMb % 1024 ? 1 : 0)} GB` : `${dataMb} MB` : product.productDescription || 'Data plan';
+            return (
+              <View key={product.stripeProductId} style={featured.card}>
+                <View style={featured.cardTop}>
+                  <View style={featured.badge}><Ionicons name="flash" size={12} color={C.green700} /><Text style={featured.badgeText}>Popular</Text></View>
+                  {!!product.countryISO2Code && <Text style={featured.flag}>{flagForCode(product.countryISO2Code)}</Text>}
+                </View>
+                <Text style={featured.planName} numberOfLines={2}>{plan?.name || product.productName || 'Travel eSIM'}</Text>
+                <View style={featured.specs}>
+                  <View style={featured.spec}><Ionicons name="cellular-outline" size={15} color={C.green700} /><Text style={featured.specText}>{data}</Text></View>
+                  <View style={featured.spec}><Ionicons name="time-outline" size={15} color={C.green700} /><Text style={featured.specText}>{plan?.validityDays ?? '—'} days</Text></View>
+                </View>
+                <View style={featured.cardFooter}>
+                  <View style={featured.priceWrap}>
+                    <Text style={featured.priceLabel}>Price</Text>
+                    <Text style={featured.price}>{product.productCurrencySymbol || '$'}{Number.isFinite(price) ? price.toFixed(2) : '—'}</Text>
+                  </View>
+                  <TouchableOpacity style={featured.buyButton} onPress={() => onBuy(product)} accessibilityRole="button">
+                    <Text style={featured.buyButtonText}>Buy Now</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+function flagForCode(code: string): string {
+  const normalized = code.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(normalized)
+    ? String.fromCodePoint(...normalized.split('').map((letter) => 127397 + letter.charCodeAt(0)))
+    : '';
+}
+
+const featured = StyleSheet.create({
+  section: { marginTop: 24, paddingVertical: 28, backgroundColor: C.white },
+  headingRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, marginBottom: 18 },
+  headingCopy: { flex: 1, gap: 5 },
+  eyebrow: { color: C.green700, fontSize: 10, letterSpacing: 1, fontFamily: 'Lexend_600SemiBold' },
+  heading: { color: C.ink, fontSize: 22, fontFamily: 'Lexend_600SemiBold' },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5 },
+  viewAllText: { color: C.green700, fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
+  list: { gap: 12, paddingHorizontal: 20 },
+  card: { width: 278, padding: 16, borderWidth: 1, borderColor: C.border, borderRadius: 16, backgroundColor: C.white, gap: 13, shadowColor: '#101828', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 10, elevation: 2 },
+  cardTop: { minHeight: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: C.green100 },
+  badgeText: { color: C.green700, fontSize: 10, fontFamily: 'Lexend_600SemiBold' },
+  flag: { fontSize: 21 },
+  planName: { minHeight: 42, color: C.ink, fontSize: 16, lineHeight: 21, fontFamily: 'Lexend_600SemiBold' },
+  specs: { flexDirection: 'row', gap: 16 },
+  spec: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  specText: { color: C.gray, fontSize: 12, fontFamily: 'Lexend_500Medium' },
+  cardFooter: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border },
+  priceWrap: { gap: 2 },
+  priceLabel: { color: C.gray, fontSize: 10, fontFamily: 'Lexend_500Medium' },
+  price: { color: C.ink, fontSize: 18, fontFamily: 'Lexend_600SemiBold' },
+  buyButton: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 9, backgroundColor: C.green700 },
+  buyButtonText: { color: C.white, fontSize: 12, fontFamily: 'Lexend_600SemiBold' },
+  errorBox: { alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 24 },
+  errorText: { color: C.gray, fontSize: 13, textAlign: 'center', fontFamily: 'Lexend_500Medium' },
+  retryText: { color: C.green700, fontSize: 13, fontFamily: 'Lexend_600SemiBold' },
+});
+
 const trust = StyleSheet.create({
   bar: {
     backgroundColor: C.green50,
@@ -572,8 +673,24 @@ const cta = StyleSheet.create({
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const { currency, addToCart, openCart } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [countrySuggestions, setCountrySuggestions] = useState<DestinationSearchResult[]>([]);
+  const [featuredProducts, setFeaturedProducts] = useState<CountryProduct[]>([]);
+  const [featuredLoading, setFeaturedLoading] = useState(true);
+  const [featuredError, setFeaturedError] = useState('');
+  const [featuredRetry, setFeaturedRetry] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFeaturedLoading(true);
+    setFeaturedError('');
+    getMostPopularProducts(currency)
+      .then((products) => { if (!cancelled) setFeaturedProducts(products); })
+      .catch((loadError: unknown) => { if (!cancelled) setFeaturedError(loadError instanceof Error ? loadError.message : 'Could not load popular plans.'); })
+      .finally(() => { if (!cancelled) setFeaturedLoading(false); });
+    return () => { cancelled = true; };
+  }, [currency, featuredRetry]);
 
   useEffect(() => {
     const term = searchQuery.trim();
@@ -655,6 +772,22 @@ function goDestinations() {
         />
         <FeatureStrip />
         <TrustBar />
+        <FeaturedPlans
+          products={featuredProducts}
+          loading={featuredLoading}
+          error={featuredError}
+          onRetry={() => setFeaturedRetry((value) => value + 1)}
+          onViewAll={goDestinations}
+          onBuy={(product) => {
+            let country = product.planType?.name?.replace(/\s+\d+(?:\.\d+)?\s*GB.*$/i, '').trim() || 'Travel';
+            if (product.countryISO2Code) {
+              try { country = new Intl.DisplayNames(['en'], { type: 'region' }).of(product.countryISO2Code) || country; }
+              catch { /* Use the country name from the plan if display names are unavailable. */ }
+            }
+            addToCart(product, country);
+            openCart();
+          }}
+        />
         <HowItWorks />
         <FAQSection />
         <CTABanner onPress={goDestinations} />
