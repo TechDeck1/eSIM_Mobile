@@ -424,13 +424,13 @@ function FeaturedPlans({ products, loading, error, onBuy, onRetry, onViewAll }: 
         </View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={featured.list}>
-          {products.map((product) => {
+          {products.filter((product): product is CountryProduct => !!product && typeof product === 'object').map((product, index) => {
             const plan = product.planType;
             const price = Number(product.productPricePublic ?? plan?.price);
             const dataMb = Number(plan?.dataQuotaMb);
             const data = Number.isFinite(dataMb) ? dataMb >= 1024 ? `${(dataMb / 1024).toFixed(dataMb % 1024 ? 1 : 0)} GB` : `${dataMb} MB` : product.productDescription || 'Data plan';
             return (
-              <View key={product.stripeProductId} style={featured.card}>
+              <View key={`${product.stripeProductId || 'plan'}-${index}`} style={featured.card}>
                 <View style={featured.cardTop}>
                   <View style={featured.badge}><Ionicons name="flash" size={12} color={C.green700} /><Text style={featured.badgeText}>Popular</Text></View>
                   {getFlagCode(product) ? (
@@ -480,7 +480,9 @@ function getFlagCode(product: CountryProduct): string {
   };
   if (/^[A-Z]{3}$/.test(first) && iso3ToIso2[first]) return iso3ToIso2[first];
 
-  const fallback = product.countryISO2Code?.trim().toLowerCase() ?? '';
+  const fallback = typeof product.countryISO2Code === 'string'
+    ? product.countryISO2Code.trim().toLowerCase()
+    : '';
   return /^[a-z]{2}$/.test(fallback) ? fallback : '';
 }
 

@@ -67,6 +67,7 @@ export function Footer() {
           <View style={foot.col}>
             <Text style={foot.h4}>Company</Text>
             <TouchableOpacity onPress={() => router.push('/about')}><Text style={foot.link}>About us</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/blogs')}><Text style={foot.link}>Blog</Text></TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/become-partner')}><Text style={foot.link}>Become a Partner</Text></TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/support')}><Text style={foot.link}>Contact us</Text></TouchableOpacity>
           </View>

@@ -51,15 +51,21 @@ export const API_ENDPOINTS = {
     supported: endpoint('Currency/Supported'),
   },
   checkout: {
-    createPaymentIntent: endpoint('Stripe/Mobile/Payment/Create'),
+    createPaymentIntent: endpoint('mobile-payment/Create'),
     validateGuestEmail: endpoint('Stripe/Guest/ValidateEmail'),
     createGuestCheckout: endpoint('Stripe/Guest/Checkout'),
-    createGuestMobilePaymentIntent: endpoint('Stripe/Mobile/Guest/Payment/Create'),
-    guestPaymentStatus: endpoint('Stripe/Mobile/Guest/Payment/Status'),
-    paymentStatus: (paymentIntentId: string) => endpoint(`Stripe/Mobile/Payment/${encodeURIComponent(paymentIntentId)}/Status`),
+    createGuestMobilePaymentIntent: endpoint('mobile-guest-payment/Create'),
+    guestPaymentStatus: endpoint('mobile-guest-payment/Status'),
+    paymentStatus: (paymentIntentId: string) => endpoint(`mobile-payment/${encodeURIComponent(paymentIntentId)}/Status`),
   },
   devices: {
     supported: endpoint('supported-devices'),
+  },
+  blogs: {
+    page: (pageNumber = 1, pageSize = 9) =>
+      `${endpoint('blogs/paginated')}?pageNumber=${pageNumber}&pageSize=${pageSize}`,
+    byId: (id: number) => endpoint(`blogs/${id}`),
+    image: (fileName: string) => endpoint(`blogs/images/${encodeURIComponent(fileName)}`),
   },
   esim: {
     plans: endpoint('esim/plans'),

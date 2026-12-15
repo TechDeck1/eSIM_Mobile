@@ -18,6 +18,7 @@ const C = {
 const MENU_ITEMS = [
   { label: 'Home', path: '/welcome', icon: 'home-outline' },
   { label: 'Destinations', path: '/destinations', icon: 'globe-outline' },
+  { label: 'Blog', path: '/blogs', icon: 'document-text-outline' },
   { label: 'Device Compatibility', path: '/supported-devices', icon: 'phone-portrait-outline' },
   { label: 'FAQs', path: '/faq', icon: 'help-circle-outline' },
   { label: 'Customer Support', path: '/customer-support', icon: 'chatbubble-ellipses-outline' },

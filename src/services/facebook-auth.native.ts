@@ -17,6 +17,13 @@ export async function getFirebaseFacebookToken(): Promise<string | null> {
 }
 
 export async function clearFacebookAuth(): Promise<void> {
-  LoginManager.logOut();
+  // The native Facebook SDK may be unavailable (for example, in Expo Go or
+  // when the native module has not been linked). Firebase sign-out should
+  // still complete in that case.
+  try {
+    LoginManager.logOut();
+  } catch {
+    // Facebook sign-out is best-effort; Firebase is the app's auth source.
+  }
   await firebaseSignOut(firebaseAuth).catch(() => undefined);
 }

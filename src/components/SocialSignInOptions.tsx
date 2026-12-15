@@ -38,16 +38,6 @@ export function SocialSignInOptions({ onGooglePress, onFacebookPress, disabled =
           </Svg>
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Continue with Facebook"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={onFacebookPress}
-          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.disabled]}
-        >
-          <Ionicons name="logo-facebook" size={21} color="#1877F2" />
-        </Pressable>
       </View>
     </View>
   );
