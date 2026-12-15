@@ -433,7 +433,14 @@ function FeaturedPlans({ products, loading, error, onBuy, onRetry, onViewAll }: 
               <View key={product.stripeProductId} style={featured.card}>
                 <View style={featured.cardTop}>
                   <View style={featured.badge}><Ionicons name="flash" size={12} color={C.green700} /><Text style={featured.badgeText}>Popular</Text></View>
-                  {!!product.countryISO2Code && <Text style={featured.flag}>{flagForCode(product.countryISO2Code)}</Text>}
+                  {getFlagCode(product) ? (
+                    <Image
+                      source={{ uri: `https://flagcdn.com/w80/${getFlagCode(product)}.png` }}
+                      style={featured.flag}
+                      resizeMode="contain"
+                      accessibilityLabel={`${getFlagCode(product).toUpperCase()} flag`}
+                    />
+                  ) : null}
                 </View>
                 <Text style={featured.planName} numberOfLines={2}>{plan?.name || product.productName || 'Travel eSIM'}</Text>
                 <View style={featured.specs}>
@@ -458,11 +465,23 @@ function FeaturedPlans({ products, loading, error, onBuy, onRetry, onViewAll }: 
   );
 }
 
-function flagForCode(code: string): string {
-  const normalized = code.trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(normalized)
-    ? String.fromCodePoint(...normalized.split('').map((letter) => 127397 + letter.charCodeAt(0)))
-    : '';
+function getFlagCode(product: CountryProduct): string {
+  const countriesEnabled = product.planType?.countriesEnabled ?? product.CountriesEnabled;
+  const raw = Array.isArray(countriesEnabled) ? countriesEnabled[0] : countriesEnabled;
+  const first = typeof raw === 'string' ? raw.split(',')[0].trim().toUpperCase() : '';
+
+  // Most plan country lists use ISO2. Keep the product's ISO2 field as a fallback
+  // for plans whose coverage list uses a code format we do not recognize here.
+  if (/^[A-Z]{2}$/.test(first)) return first.toLowerCase();
+  const iso3ToIso2: Record<string, string> = {
+    ARE: 'ae', AUS: 'au', CAN: 'ca', CHE: 'ch', CHN: 'cn', DEU: 'de', ESP: 'es',
+    FRA: 'fr', GBR: 'gb', IND: 'in', ITA: 'it', JPN: 'jp', MYS: 'my', SGP: 'sg',
+    THA: 'th', TUR: 'tr', USA: 'us', VNM: 'vn',
+  };
+  if (/^[A-Z]{3}$/.test(first) && iso3ToIso2[first]) return iso3ToIso2[first];
+
+  const fallback = product.countryISO2Code?.trim().toLowerCase() ?? '';
+  return /^[a-z]{2}$/.test(fallback) ? fallback : '';
 }
 
 const featured = StyleSheet.create({
@@ -478,7 +497,7 @@ const featured = StyleSheet.create({
   cardTop: { minHeight: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: C.green100 },
   badgeText: { color: C.green700, fontSize: 10, fontFamily: 'Lexend_600SemiBold' },
-  flag: { fontSize: 21 },
+  flag: { width: 28, height: 20, borderRadius: 2 },
   planName: { minHeight: 42, color: C.ink, fontSize: 16, lineHeight: 21, fontFamily: 'Lexend_600SemiBold' },
   specs: { flexDirection: 'row', gap: 16 },
   spec: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -676,21 +695,31 @@ export default function WelcomeScreen() {
   const { currency, addToCart, openCart } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [countrySuggestions, setCountrySuggestions] = useState<DestinationSearchResult[]>([]);
-  const [featuredProducts, setFeaturedProducts] = useState<CountryProduct[]>([]);
-  const [featuredLoading, setFeaturedLoading] = useState(true);
-  const [featuredError, setFeaturedError] = useState('');
   const [featuredRetry, setFeaturedRetry] = useState(0);
+  const featuredRequestKey = `${currency}:${featuredRetry}`;
+  const [featuredResult, setFeaturedResult] = useState<{
+    key: string;
+    products: CountryProduct[];
+    error: string;
+  }>({ key: '', products: [], error: '' });
 
   useEffect(() => {
     let cancelled = false;
-    setFeaturedLoading(true);
-    setFeaturedError('');
     getMostPopularProducts(currency)
-      .then((products) => { if (!cancelled) setFeaturedProducts(products); })
-      .catch((loadError: unknown) => { if (!cancelled) setFeaturedError(loadError instanceof Error ? loadError.message : 'Could not load popular plans.'); })
-      .finally(() => { if (!cancelled) setFeaturedLoading(false); });
+      .then((products) => {
+        if (!cancelled) setFeaturedResult({ key: featuredRequestKey, products, error: '' });
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setFeaturedResult({
+            key: featuredRequestKey,
+            products: [],
+            error: loadError instanceof Error ? loadError.message : 'Could not load popular plans.',
+          });
+        }
+      });
     return () => { cancelled = true; };
-  }, [currency, featuredRetry]);
+  }, [currency, featuredRequestKey]);
 
   useEffect(() => {
     const term = searchQuery.trim();
@@ -773,9 +802,9 @@ function goDestinations() {
         <FeatureStrip />
         <TrustBar />
         <FeaturedPlans
-          products={featuredProducts}
-          loading={featuredLoading}
-          error={featuredError}
+          products={featuredResult.products}
+          loading={featuredResult.key !== featuredRequestKey}
+          error={featuredResult.key === featuredRequestKey ? featuredResult.error : ''}
           onRetry={() => setFeaturedRetry((value) => value + 1)}
           onViewAll={goDestinations}
           onBuy={(product) => {

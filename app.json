@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "eSIM Mobile",
-    "slug": "esim-mobile",
+    "name": "Esimify.me",
+    "slug": "esimifyme",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/site_logo.png",
@@ -77,8 +77,9 @@
         }
       },
       "eas": {
-        "projectId": ""
+        "projectId": "9633ce22-ddde-499d-a5f1-c09bf49636ae"
       }
-    }
+    },
+    "owner": "varunjoshi-19s-team"
   }
 }
